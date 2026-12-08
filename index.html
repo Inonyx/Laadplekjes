@@ -1,0 +1,1566 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b6e6e">
+<title>Laadplekjes</title>
+<!-- Voor de online versie (GitHub Pages): installeren op het beginscherm van telefoon of laptop -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Laadplekjes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Mooie laadplekken voor EV-campers: kaart, reviews, foto's en live status van laadpalen.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<style>
+/*
+VOICE: een buitensport-app voor camperreizigers: vrolijk, helder, praktisch onderweg.
+IDEA: een reisgids-kaart met stickers: elke laadplek is een speld met het landschap erin.
+PICTURE: de kaart zelf vult het scherm; detail en toevoegen schuiven er als vel overheen.
+COLOUR and TYPE: diep zeegroen-petrol #0b6e6e, zandwit, koraal #ff6b4a als accent; Figtree.
+LAYOUT: app-shell: zoek + filterchips boven, kaart/lijst in het midden, tabbalk onder.
+*/
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf7,#0f1716);--card:light-dark(#ffffff,#18231f);--ink:light-dark(#14201e,#eef3f1);--mute:light-dark(#5b6b67,#9fb1ac);--line:light-dark(#e3e6e2,#26332f);--pri:#0b6e6e;--pri2:light-dark(#d9efec,#173c39);--acc:#ff6b4a;--star:#f5a623}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.app{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;height:100%;max-width:900px;margin:0 auto;position:relative}
+header{grid-row:1;padding:calc(12px + var(--sat,0px)) calc(14px + var(--sar,0px)) 8px calc(14px + var(--sal,0px));background:var(--pri);color:#fff}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.brand h1{font-size:22px;line-height:1.05;margin:0;font-weight:800}
+.brand small{opacity:.8;font-size:13px;display:block}
+.mode{margin-left:auto;font-size:12px;background:rgba(255,255,255,.16);padding:4px 9px;border-radius:99px;white-space:nowrap}
+.search{width:100%;height:44px;border-radius:12px;border:0;padding:0 14px;background:#fff;color:#14201e;font-size:16px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none}
+.chip{flex:none;height:34px;padding:0 12px;border-radius:99px;border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff;font-size:14px;white-space:nowrap}
+.chip[aria-pressed=true]{background:#fff;color:var(--pri);border-color:#fff;font-weight:600}
+main{grid-row:3;position:relative;overflow:hidden}
+.view{position:absolute;inset:0;overflow:auto;display:none}
+.view.on{display:block}
+#map{position:absolute;inset:0;background:light-dark(#dfe9e4,#1b2a26)}
+#map.notiles{background:repeating-linear-gradient(0deg,transparent 0 47px,var(--line) 47px 48px),repeating-linear-gradient(90deg,transparent 0 47px,var(--line) 47px 48px),light-dark(#e7efe9,#16221f)}
+.note{position:absolute;left:12px;right:12px;bottom:12px;z-index:1100;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13px;color:var(--mute);display:none}
+#map.notiles~.note{display:block}
+.fab{position:absolute;right:14px;z-index:1100;width:48px;height:48px;border-radius:50%;border:0;background:var(--card);color:var(--pri);box-shadow:0 3px 10px rgba(0,0,0,.25);display:grid;place-items:center}
+#locBtn{top:14px}
+.pillbtn{position:absolute;left:14px;top:14px;z-index:1100;height:44px;padding:0 14px;border-radius:22px;border:0;background:var(--card);color:var(--pri);font-weight:600;box-shadow:0 3px 10px rgba(0,0,0,.2);display:none;align-items:center;gap:6px}
+.admin-cloud .pillbtn{display:inline-flex}
+.picking .pillbtn{display:none}
+.pin.ocm b{background:#8a949e;border-color:#fff}
+.pin.ocm i{font-size:12px}
+.srcnote{font-size:12px;color:var(--mute);margin-top:6px}
+.ndw{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:0 0 12px;background:var(--card);line-height:1.35}
+.ndw>div{min-width:0}
+.ndw .dot{width:12px;height:12px;border-radius:50%;background:#9aa5a5;flex:none;margin-top:4px}
+.ndw.ok .dot{background:#1f9d55;box-shadow:0 0 0 3px rgba(31,157,85,.18)}
+.ndw.busy .dot{background:#e08a00;box-shadow:0 0 0 3px rgba(224,138,0,.18)}
+.ndw .grp{font-size:13px;margin-top:2px}
+.ndw .link{font-size:12px}
+.ndw a{color:var(--pri)}
+.pin.sug b{background:#7b4bd8}
+.aerial{position:relative;height:210px;overflow:hidden;border-radius:14px;background:var(--pri2);margin:8px 0}
+.aerial-in{position:absolute;width:768px;height:768px}
+.aerial-in img{position:absolute;width:256px;height:256px}
+.aerial-dot{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:#7b4bd8;border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.5)}
+.aerial-cap{position:absolute;left:10px;bottom:6px;font-size:12px;color:#fff;text-shadow:0 1px 3px #000}
+#airBtn{top:72px;font-size:11px;font-weight:700}
+#airBtn.on{background:var(--pri);color:#fff}
+.picking #airBtn{top:134px}
+.sbar{display:grid;grid-template-columns:5.5em 1fr 3.2em;align-items:center;gap:8px;font-size:13px;margin:4px 0}
+.sbar i{display:block;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--pri),#7b4bd8);min-width:2px}
+.sbar b{font-weight:600;text-align:right;white-space:nowrap}
+.pin{width:38px;height:46px;position:relative}
+.pin b{position:absolute;inset:0 0 8px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--pri);border:3px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.35)}
+.pin i{position:absolute;top:7px;left:0;right:0;text-align:center;color:#fff;font:800 13px Figtree,sans-serif;font-style:normal}
+.pin.top b{background:var(--acc)}
+.pin.sel b{background:#14201e}
+.pick{position:absolute;left:50%;top:50%;z-index:1050;transform:translate(-50%,-100%);pointer-events:none;display:none}
+.pickbar{position:absolute;left:12px;right:12px;top:12px;z-index:1100;background:var(--card);border-radius:14px;padding:10px 12px;box-shadow:0 3px 12px rgba(0,0,0,.2);display:none;gap:8px;align-items:center}
+.picking .pick{display:block}.picking .pickbar{display:flex}.picking #locBtn{top:76px}
+.list{padding:12px;display:grid;gap:10px}
+.item{display:grid;grid-template-columns:76px 1fr;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px;text-align:left;width:100%}
+.thumb{width:76px;height:76px;border-radius:12px;background:var(--pri2);overflow:hidden;display:grid;place-items:center}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.item h3{margin:0;font-size:17px;line-height:1.2}
+.meta{font-size:13px;color:var(--mute)}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--pri2);color:light-dark(#0b4f4f,#bfe6e1);white-space:nowrap}
+.tag.ch{background:light-dark(#ffe4dc,#3d2119);color:light-dark(#9a3214,#ffc2b0)}
+.stars{color:var(--star);letter-spacing:1px;white-space:nowrap}
+.sortbar{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mute);padding:12px 12px 0}
+.sortbar select{height:36px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 8px}
+.empty{padding:40px 20px;text-align:center;color:var(--mute)}
+nav{grid-row:4;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:var(--sab,env(safe-area-inset-bottom,0px));padding-left:var(--sal,0px);padding-right:var(--sar,0px)}
+nav button{height:60px;border:0;background:none;color:var(--mute);font-size:13px;display:grid;justify-items:center;align-content:center;gap:2px}
+nav button[aria-current=true]{color:var(--pri);font-weight:600}
+nav svg{width:24px;height:24px}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:1200;max-height:88%;overflow:auto;background:var(--bg);border-radius:20px 20px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.25);transform:translateY(105%);transition:transform .25s ease}
+.sheet.on{transform:none}
+.grab{position:sticky;top:0;background:var(--bg);display:flex;align-items:center;padding:10px 14px;gap:8px;z-index:2}
+.grab h2{margin:0;font-size:20px;line-height:1.15;flex:1}
+.x{width:44px;height:44px;border-radius:50%;border:0;background:var(--pri2);color:var(--ink);font-size:22px;flex:none}
+.sbody{padding:0 16px 24px}
+.hero{width:100%;aspect-ratio:16/9;border-radius:14px;object-fit:cover;background:var(--pri2);display:block}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.fact{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.fact b{display:block;font-size:17px;white-space:nowrap}.fact .stars{color:var(--star)}.fact span{font-size:13px;color:var(--mute)}
+.btn{height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--pri);color:#fff;font-weight:600;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;gap:6px}
+.btn.ghost{background:var(--pri2);color:var(--ink)}
+.btn.acc{background:var(--acc)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.rev{border-top:1px solid var(--line);padding:10px 0}
+.rev p{margin:4px 0 0}
+h4{margin:20px 0 6px;font-size:17px}
+form{display:grid;gap:12px}
+label{font-weight:600;font-size:14px;display:grid;gap:4px}
+.inp{height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 12px;font-size:16px;width:100%}
+textarea.inp{height:90px;padding:10px 12px;resize:vertical}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.checks{display:flex;flex-wrap:wrap;gap:6px}
+.checks label{font-weight:400;display:flex;align-items:center;gap:6px;height:38px;padding:0 12px;border:1px solid var(--line);border-radius:99px;background:var(--card);font-size:14px;cursor:pointer}
+.checks input{accent-color:var(--pri);width:18px;height:18px;margin:0}
+.checks label:has(input:checked){border-color:var(--pri);background:var(--pri2)}
+fieldset{border:0;padding:0;margin:0;display:grid;gap:6px}
+legend{font-weight:600;font-size:14px;padding:0;margin-bottom:6px}
+.rate{display:flex;gap:2px}
+.rate button{width:44px;height:44px;border:0;background:none;font-size:30px;color:var(--line);padding:0}
+.rate button.on{color:var(--star)}
+.toast{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);z-index:1300;background:#14201e;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%}
+.toast.on{opacity:1}
+.gal{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:16px;margin:0 -16px;padding:0 16px 4px;scrollbar-width:none}
+.gal button{flex:none;width:78%;max-width:420px;aspect-ratio:4/3;border:0;padding:0;border-radius:14px;overflow:hidden;scroll-snap-align:start;background:var(--pri2)}
+.gal img{width:100%;height:100%;object-fit:cover;display:block}
+.gal .one{width:100%;max-width:none}
+.prev{display:flex;gap:6px;flex-wrap:wrap}
+.prev span{position:relative;width:72px;height:72px;border-radius:10px;overflow:hidden}
+.prev img{width:100%;height:100%;object-fit:cover}
+.prev button{position:absolute;top:2px;right:2px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:16px;line-height:1;padding:0}
+.filebtn{position:relative;overflow:hidden}
+.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
+.lb{position:absolute;inset:0;z-index:1400;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;flex-direction:column;gap:8px}
+.lb.on{display:flex}.lb img{max-width:100%;max-height:85%;object-fit:contain}.lb p{color:#ddd;font-size:13px;margin:0}
+.lb .x{position:absolute;top:12px;right:12px;background:rgba(255,255,255,.2);color:#fff}
+.err{color:var(--acc);font-size:14px;min-height:1em}
+.demo{font-size:12px;color:var(--mute);padding:0 12px 12px}
+@media(prefers-reduced-motion:reduce){.sheet{transition:none}}
+/* Laptop / breed scherm: kaart links, paneel rechts */
+@media(min-width:1000px){
+  :root{--pw:440px}
+  .app{max-width:none;grid-template-columns:minmax(0,1fr)}
+  .app>*{grid-column:1}
+  header{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);grid-template-rows:auto auto;column-gap:16px;align-items:center}
+  header .brand{margin:0;grid-row:1/3}
+  header .search{max-width:560px}
+  main{grid-row:3/5}
+  #v-map{display:block;right:var(--pw)}
+  .view:not(#v-map){left:auto;width:var(--pw);bottom:61px;border-left:1px solid var(--line);background:var(--bg)}
+  nav{grid-row:4;justify-self:end;width:var(--pw);position:relative;z-index:1250;border-left:1px solid var(--line)}
+  .sheet{left:auto;right:0;top:0;bottom:61px;width:var(--pw);max-height:none;border-radius:0;transform:translateX(105%);box-shadow:-6px 0 24px rgba(0,0,0,.15)}
+  .sheet.on{transform:none}
+  .toast{left:calc(50% - var(--pw)/2);bottom:24px}
+  .modal{align-items:center}
+  .mbox{border-radius:20px;max-height:85%}
+  .list{padding:12px}
+}
+/* minimale Leaflet-basis (de officiële CSS mag in de preview niet laden) */
+.leaflet-pane,.leaflet-tile,.leaflet-marker-icon,.leaflet-tile-container,.leaflet-pane>svg,.leaflet-pane>canvas,.leaflet-layer{position:absolute;left:0;top:0}
+.leaflet-container{overflow:hidden;touch-action:none;-webkit-tap-highlight-color:transparent;font:inherit}
+.leaflet-tile,.leaflet-marker-icon{user-select:none;-webkit-user-drag:none}
+.leaflet-container img.leaflet-tile{max-width:none!important;max-height:none!important;width:256px;height:256px}
+.leaflet-tile{visibility:hidden}.leaflet-tile-loaded{visibility:inherit}
+.leaflet-pane{z-index:400}.leaflet-tile-pane{z-index:200}.leaflet-overlay-pane{z-index:400}.leaflet-marker-pane{z-index:600}.leaflet-popup-pane{z-index:700}
+.leaflet-top,.leaflet-bottom{position:absolute;z-index:1000;pointer-events:none}.leaflet-top{top:0}.leaflet-right{right:0}.leaflet-bottom{bottom:0}.leaflet-left{left:0}
+.leaflet-control{position:relative;z-index:800;pointer-events:auto;float:left;clear:both}.leaflet-right .leaflet-control{float:right;margin-right:10px}
+.leaflet-left .leaflet-control{margin-left:10px}.leaflet-top .leaflet-control{margin-top:10px}.leaflet-bottom .leaflet-control{margin-bottom:0}
+.leaflet-zoom-animated{transform-origin:0 0}.leaflet-zoom-anim .leaflet-zoom-animated{transition:transform .25s cubic-bezier(0,0,.25,1)}
+.leaflet-zoom-anim .leaflet-tile,.leaflet-pan-anim .leaflet-tile{transition:none}.leaflet-zoom-hide{visibility:hidden}
+.leaflet-interactive{cursor:pointer}.leaflet-grab{cursor:grab}.leaflet-dragging .leaflet-grab{cursor:grabbing}
+.leaflet-control-zoom{border-radius:12px;overflow:hidden;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+.leaflet-control-zoom a{display:block;width:44px;height:44px;line-height:44px;text-align:center;background:var(--card);color:var(--ink);text-decoration:none;font-size:22px;border-bottom:1px solid var(--line)}
+.leaflet-control-attribution{font-size:11px;background:rgba(255,255,255,.85);color:#333;padding:0 6px}.leaflet-control-attribution a{color:#0b6e6e}
+.leaflet-div-icon{background:none;border:0}
+.acct{padding:16px;display:grid;gap:14px;max-width:560px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.card h3{margin:0 0 6px;font-size:18px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--pri2);border-radius:12px;padding:4px;gap:4px}
+.seg button{height:40px;border:0;border-radius:9px;background:none;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.chk{display:flex;gap:8px;align-items:flex-start;font-weight:400;font-size:14px}
+.chk input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--pri);flex:none}
+.link{background:none;border:0;padding:0;color:var(--pri);text-decoration:underline;font:inherit;cursor:pointer}
+.small{font-size:13px}
+.mini{height:34px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:var(--card);font-size:13px;color:var(--mute)}
+.mini.red{color:#c0392b;border-color:light-dark(#f1c4bf,#5a2420)}
+.revhead{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.gal{position:relative}
+.phwrap{position:relative;flex:none;width:78%;max-width:420px;scroll-snap-align:start}
+.phwrap.one{width:100%;max-width:none}
+.phwrap>button:first-child{width:100%;aspect-ratio:4/3;border:0;padding:0;border-radius:14px;overflow:hidden;background:var(--pri2);display:block}
+.phwrap .flag{position:absolute;right:8px;bottom:8px;height:34px;padding:0 10px;border-radius:9px;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:13px}
+.modal{position:absolute;inset:0;z-index:1500;background:rgba(0,0,0,.5);display:none;align-items:flex-end;justify-content:center}
+.modal.on{display:flex}
+.mbox{background:var(--bg);width:100%;max-width:560px;max-height:90%;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px 24px}
+.mbox h3{margin:0 0 8px;font-size:20px}
+.prose{font-size:15px}.prose h4{margin:14px 0 4px;font-size:16px}.prose p,.prose li{margin:4px 0}
+.rep{border-top:1px solid var(--line);padding:10px 0}
+.badge{display:inline-block;min-width:22px;height:22px;padding:0 6px;border-radius:99px;background:var(--acc);color:#fff;font-size:12px;line-height:22px;text-align:center}
+.me-dot{width:22px;height:22px;position:relative}
+.me-dot b{position:absolute;inset:3px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.4)}
+.me-dot i{position:absolute;inset:-8px;border-radius:50%;background:rgba(26,115,232,.35);animation:mepulse 2s ease-out infinite}
+@keyframes mepulse{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.4);opacity:0}}
+@media(prefers-reduced-motion:reduce){.me-dot i{animation:none;opacity:.3}}
+#locBtn.on{color:#1a73e8}
+#errbar{grid-row:2;background:#fff3cd;color:#6b4c00;border-bottom:1px solid #f0d78c;padding:8px 14px;font-size:14px;line-height:1.35}
+.banner{margin:12px 12px 0;padding:10px 12px;border-radius:12px;background:var(--pri2);font-size:14px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <svg width="38" height="38" viewBox="18 18 72 72" aria-hidden="true"><clipPath id="lpLogoClip"><circle cx="54" cy="54" r="36"/></clipPath><g clip-path="url(#lpLogoClip)"><path d="M0,0h108v108h-108z" fill="#8FD3E8"/><path d="M66.5,31a7.5,7.5 0,1 1,15.0,0a7.5,7.5 0,1 1,-15.0,0z" fill="#FFE07A"/><path d="M0,79 C22,71 42,71 58,76 C74,81 92,80 108,74 V108 H0 Z" fill="#4FB286"/><g transform="translate(0 3) translate(54.5 52) scale(0.86) translate(-54.5 -52)"><path d="M31.5,45 L31.5,41 L71.5,33 L74,45 Z" fill="#DCE6E3"/><path d="M30.5,40.4 L73,32.4" fill="none" stroke="#123F3F" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M30.5,40.4 L73,32.4" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M29,45 H73 Q78,45 80.5,49 L85,57 Q86,59 86,61.5 V69 Q86,73 82,73 H27 Q23,73 23,69 V51 Q23,45 29,45 Z" fill="#FFFFFF" stroke="#123F3F" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M23,60.5 H85.8 Q86,61 86,61.5 V69 Q86,73 82,73 H27 Q23,73 23,69 Z" fill="#FFC72C"/><path d="M23.6,60.5 H85.8" fill="none" stroke="#E0A800" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M30.5,49h8.0a2.5,2.5 0,0 1,2.5,2.5v4.0a2.5,2.5 0,0 1,-2.5,2.5h-8.0a2.5,2.5 0,0 1,-2.5,-2.5v-4.0a2.5,2.5 0,0 1,2.5,-2.5z" fill="#123F3F"/><path d="M46.5,49h8.0a2.5,2.5 0,0 1,2.5,2.5v4.0a2.5,2.5 0,0 1,-2.5,2.5h-8.0a2.5,2.5 0,0 1,-2.5,-2.5v-4.0a2.5,2.5 0,0 1,2.5,-2.5z" fill="#123F3F"/><path d="M61,49 H72.5 Q74.5,49 75.6,50.8 L79.5,57.2 Q80,58 79,58 H61 Z" fill="#123F3F"/><path d="M60,61.5 V71" fill="none" stroke="#E0A800" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M82.7,62.5h1.6a1.2,1.2 0,0 1,1.2,1.2v0.6000000000000001a1.2,1.2 0,0 1,-1.2,1.2h-1.6a1.2,1.2 0,0 1,-1.2,-1.2v-0.6000000000000001a1.2,1.2 0,0 1,1.2,-1.2z" fill="#FFFFFF"/><path d="M49.3,61.6 L45.6,67 H48.6 L47.1,71.6 L52.6,65.6 H49.6 L51.8,61.6 Z" fill="#FFFFFF"/><path d="M29.5,73a7.5,7.5 0,1 1,15.0,0a7.5,7.5 0,1 1,-15.0,0z" fill="#1D2626"/><path d="M34,73a3,3 0,1 1,6,0a3,3 0,1 1,-6,0z" fill="#E9EEEE"/><path d="M64.5,73a7.5,7.5 0,1 1,15.0,0a7.5,7.5 0,1 1,-15.0,0z" fill="#1D2626"/><path d="M69,73a3,3 0,1 1,6,0a3,3 0,1 1,-6,0z" fill="#E9EEEE"/></g></g></svg>
+      <div><h1>Laadplekjes</h1><small>Mooie laadplekken voor EV-campers</small></div>
+      <span class="mode" id="mode">Demo · dit toestel</span>
+    </div>
+    <input class="search" id="q" type="search" placeholder="Zoek plaats, naam of omgeving…" aria-label="Zoeken">
+    <div class="chips" id="chips"></div>
+  </header>
+
+  <div id="errbar" role="alert" hidden></div>
+  <main>
+    <section class="view on" id="v-map" aria-label="Kaart">
+      <div id="map"></div>
+      <div class="note">Kaartondergrond niet beschikbaar (geen internet?). De spelden kloppen wel.</div>
+      <button class="pillbtn" id="ocmBtn" aria-label="Echte publieke laadpalen in dit kaartbeeld zoeken"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Laadpalen hier</button>
+      <button class="fab" id="airBtn" aria-label="Luchtfoto aan of uit" aria-pressed="false">Foto</button>
+      <button class="fab" id="locBtn" aria-label="Mijn locatie"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+      <div class="pick"><div class="pin sel"><b></b><i>+</i></div></div>
+      <div class="pickbar"><span style="flex:1;font-size:14px">Schuif de kaart tot de speld op de laadplek staat</span><button class="btn ghost" id="pickNo">Annuleer</button><button class="btn" id="pickOk">Hier</button></div>
+    </section>
+
+    <section class="view" id="v-list" aria-label="Lijst">
+      <div class="sortbar">Sorteer <select id="sort"><option value="score">Mooiste eerst</option><option value="new">Nieuwste eerst</option><option value="dist">Dichtbij eerst</option><option value="kw">Snelst laden</option></select><span id="count" style="margin-left:auto"></span></div>
+      <div class="list" id="list"></div>
+    </section>
+
+    <section class="view" id="v-add" aria-label="Laadplek toevoegen">
+      <div id="addGate"></div>
+      <div style="padding:16px" id="addWrap">
+        <div id="ocmNote"></div>
+        <h2 style="margin:0 0 4px;font-size:24px;line-height:1.1">Mooie laadplek toevoegen</h2>
+        <p class="meta" style="margin:0 0 16px">Deel een laadpunt waar je met je camper goed staat én mooi uitzicht hebt.</p>
+        <form id="addForm" novalidate>
+          <label>Naam van de plek<input class="inp" name="name" required maxlength="80" placeholder="Bijv. Laadplein bij het meer"></label>
+          <label>Plaats / regio<input class="inp" name="place" maxlength="80" placeholder="Bijv. Lauwersoog, Groningen"></label>
+          <fieldset><legend>Locatie</legend>
+            <div class="grid2"><input class="inp" name="lat" inputmode="decimal" placeholder="Breedtegraad" aria-label="Breedtegraad"><input class="inp" name="lng" inputmode="decimal" placeholder="Lengtegraad" aria-label="Lengtegraad"></div>
+            <div class="row"><button type="button" class="btn ghost" id="pickBtn">Kies op kaart</button><button type="button" class="btn ghost" id="hereBtn">Mijn locatie</button></div>
+          </fieldset>
+          <fieldset><legend>Type laadpaal</legend><div class="checks" id="fTypes"></div></fieldset>
+          <div class="grid2">
+            <label>Max. vermogen (kW)<input class="inp" name="kw" type="number" min="1" max="400" inputmode="numeric" placeholder="22"></label>
+            <label>Prijs per kWh (€)<input class="inp" name="price" type="number" min="0" max="2" step="0.01" inputmode="decimal" placeholder="0,39"></label>
+          </div>
+          <fieldset><legend>Omgeving</legend><div class="checks" id="fScene"></div></fieldset>
+          <fieldset><legend>Camper-geschikt en voorzieningen</legend><div class="checks" id="fCamper"></div></fieldset>
+          <label>Beschrijving<textarea class="inp" name="desc" maxlength="600" placeholder="Wat maakt deze plek mooi? Hoe sta je met de camper?"></textarea></label>
+          <fieldset><legend>Foto's (max. 5)</legend>
+            <div class="row"><span class="btn ghost filebtn">Maak foto<input type="file" accept="image/*" capture="environment" data-target="add" aria-label="Maak foto"></span><span class="btn ghost filebtn">Kies uit galerij<input type="file" accept="image/*" multiple data-target="add" aria-label="Kies foto's uit galerij"></span></div>
+            <div class="prev" id="addPrev"></div>
+          </fieldset>
+          <p class="err" id="addErr"></p>
+          <button class="btn acc" type="submit">Plek opslaan</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="view" id="v-acct" aria-label="Profiel">
+      <div class="acct" id="acct"></div>
+    </section>
+
+    <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sTitle">
+      <div class="grab"><h2 id="sTitle"></h2><button class="x" id="sClose" aria-label="Sluiten">×</button></div>
+      <div class="sbody" id="sBody"></div>
+    </div>
+    <div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Foto"><button class="x" id="lbClose" aria-label="Sluiten">×</button><img id="lbImg" alt=""><p id="lbCap"></p></div>
+    <div class="modal" id="modal" role="dialog" aria-modal="true"><div class="mbox" id="mbox"></div></div>
+    <div class="toast" id="toast" role="status"></div>
+  </main>
+
+  <nav>
+    <button data-v="map" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>Kaart</button>
+    <button data-v="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Lijst</button>
+    <button data-v="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Toevoegen</button>
+    <button data-v="acct"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>Profiel <span id="navBadge"></span></span></button>
+  </nav>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<!-- =====================================================================
+     FIREBASE-INSTELLINGEN
+     Plak tussen de twee streepjesregels hieronder wat Firebase je geeft.
+     Dat mag het hele codeblok zijn  (const firebaseConfig = { ... };)
+     of alleen het deel tussen { }. Leeg laten = demo-modus (alleen dit toestel).
+     ===================================================================== -->
+<script type="text/plain" id="firebase-config">
+----------------------- PLAK HIERONDER -----------------------
+{
+  apiKey: "AIzaSyBfuQOOpMmRNSJ1xfKmpagdeSB8ZrOJq-A",
+  authDomain: "laadplekjes.firebaseapp.com",
+  projectId: "laadplekjes",
+  storageBucket: "laadplekjes.firebasestorage.app",
+  messagingSenderId: "921727561950",
+  appId: "1:921727561950:web:83ee22ff34b15262a2124f"
+}
+----------------------- PLAK HIERBOVEN -----------------------
+</script>
+<!-- E-mailadres voor vragen, meldingen en privacyverzoeken: -->
+<script type="text/plain" id="contact-email">wouter.van.den.brink@ikmail.com</script>
+<!-- Alleen voor de laptop-/webversie: link naar een steunpagina (bijv. Tikkie of Buy Me a Coffee). Leeg = geen knop.
+     In de app uit Google Play wordt deze link NIET getoond; daar loopt steunen via Google Play. -->
+<script type="text/plain" id="support-url"></script>
+<script id="app">
+{
+const FB_VERSION='13.2.0';
+const FB_BASE=window.LP_FB_BASE||('https://www.gstatic.com/firebasejs/'+FB_VERSION);
+/* Instellingen uitlezen. Werkt met allerlei manieren van plakken; een plakfout breekt de app niet. */
+const APP_VERSION='1.7';
+let CFG_SRC='';   // 'index.html' of 'toestel'
+function parseCfg(text){
+  const keys='apiKey|authDomain|projectId|storageBucket|messagingSenderId|appId|measurementId';
+  const re=new RegExp('['+"'"+'"]?('+keys+')['+"'"+'"]?\\s*[:=]\\s*["'+"'"+'`]([^"'+"'"+'`\\s]+)["'+"'"+'`]','g');
+  const t=String(text||'').replace(/[\u201C\u201D\u201E\u2018\u2019]/g,'"');
+  const cfg={};let m;while((m=re.exec(t)))cfg[m[1]]=m[2];
+  if(!(cfg.apiKey||cfg.projectId))return null;
+  if(cfg.projectId&&!cfg.authDomain)cfg.authDomain=cfg.projectId+'.firebaseapp.com';
+  return cfg;
+}
+function readConfig(){
+  for(const el of document.querySelectorAll('script')){
+    if(el.id==='app'||el.id==='contact-email'||el.src)continue;
+    const c=parseCfg(el.textContent);if(c){CFG_SRC='index.html';return c}
+  }
+  try{const c=parseCfg(localStorage.getItem('lp_fbcfg'));if(c){CFG_SRC='toestel';return c}}catch(e){}
+  return null;
+}
+const FIREBASE_CONFIG=readConfig();
+const SUPPORT_URL=(u=>/^https:\/\/\S+$/.test(u)?u:'')(((document.getElementById('support-url')||{}).textContent||'').trim());
+const CONTACT_EMAIL=((document.getElementById('contact-email')||{}).textContent||'').trim()||'info@voorbeeld.nl';
+/* Duidelijke foutmelding bovenin, zodat je ziet wát er mis is */
+function showErr(t){const b=document.getElementById('errbar');if(!b)return;b.textContent=t;b.hidden=!t}
+window.addEventListener('error',e=>{if(e&&e.message&&!/^Script error/.test(e.message))showErr('Er ging iets mis in de app (v'+APP_VERSION+'): '+e.message+(e.lineno?' [regel '+e.lineno+']':'')+'. Stuur deze tekst naar de ontwikkelaar.')});
+window.addEventListener('unhandledrejection',e=>{const r=e&&e.reason;if(r&&!r.code)showErr('Er ging iets mis in de app (v'+APP_VERSION+'): '+(r.message||r)+'. Stuur deze tekst naar de ontwikkelaar.')});
+const TYPES=['Type 2 (AC)','CCS (DC snel)','CHAdeMO','CEE blauw (camper)','Schuko'];
+const SCENE=['Zee','Strand','Bos','Meer','Rivier','Bergen','Uitzicht','Rustig','Dorp'];
+const CAMPER=['Lange campers (>7 m)','Overnachten toegestaan','Water/toilet','Doorrijdplek','Horeca op loopafstand'];
+const REASONS=['Onjuiste of verouderde informatie','Laadpunt bestaat niet meer','Ongepaste foto of tekst','Spam of reclame','Beledigend of intimiderend','Privacy (gezicht, kenteken)','Anders'];
+const SAMPLE=[
+ {id:'s1',name:'Laadplein aan de duinrand',place:'Zoutelande, Zeeland',lat:51.501,lng:3.482,types:['CCS (DC snel)','Type 2 (AC)'],kw:150,price:0.59,scene:['Zee','Strand','Uitzicht'],camper:['Lange campers (>7 m)','Doorrijdplek','Horeca op loopafstand'],desc:'Brede laadvakken vlak achter de duinen; tijdens het laden loop je in vijf minuten naar het strand.'},
+ {id:'s2',name:'Camperplaats tussen de dennen',place:'Hoenderloo, Veluwe',lat:52.118,lng:5.876,types:['Type 2 (AC)','CEE blauw (camper)'],kw:22,price:0.42,scene:['Bos','Rustig'],camper:['Overnachten toegestaan','Water/toilet'],desc:'Rustige camperplaats aan de bosrand. Langzaam laden is hier geen probleem: je blijft gewoon slapen.'},
+ {id:'s3',name:'Laadpunt aan de plassen',place:'Loosdrecht, Utrecht',lat:52.199,lng:5.085,types:['Type 2 (AC)'],kw:11,price:0.39,scene:['Meer','Uitzicht'],camper:['Doorrijdplek','Horeca op loopafstand'],desc:'Twee palen aan de rand van de parkeerplaats met uitzicht over het water. Ideaal voor een lunchstop.'},
+ {id:'s4',name:'Uitzichtpunt boven de Ourthe',place:'Durbuy, Ardennen (BE)',lat:50.352,lng:5.456,types:['CCS (DC snel)','Type 2 (AC)'],kw:100,price:0.65,scene:['Bergen','Rivier','Uitzicht'],camper:['Lange campers (>7 m)'],desc:'Snellader op een terras boven het dal. Even oppassen met de hellende inrit voor lange campers.'},
+ {id:'s5',name:'Moezelkade bij de wijnhellingen',place:'Cochem, Moezel (DE)',lat:50.146,lng:7.168,types:['Type 2 (AC)','CEE blauw (camper)'],kw:22,price:0.49,scene:['Rivier','Bergen','Dorp'],camper:['Overnachten toegestaan','Water/toilet','Lange campers (>7 m)','Horeca op loopafstand'],desc:'Camperplaats direct aan de rivier, met de burcht in zicht. Stroom per kWh via een betaalautomaat.'},
+ {id:'s6',name:'Laadplek achter de duinen',place:'De Koog, Texel',lat:53.098,lng:4.763,types:['Type 2 (AC)','CCS (DC snel)'],kw:50,price:0.55,scene:['Zee','Strand','Dorp'],camper:['Doorrijdplek','Horeca op loopafstand'],desc:'Handig na de boot: laden terwijl je fietsen huurt of een kop koffie haalt in het dorp.'},
+ {id:'s7',name:'Sterrenkijk-laadplaats',place:'Lauwersoog, Groningen',lat:53.405,lng:6.205,types:['CEE blauw (camper)','Type 2 (AC)'],kw:11,price:0.35,scene:['Meer','Rustig','Uitzicht'],camper:['Overnachten toegestaan','Lange campers (>7 m)','Water/toilet'],desc:'Donkere-hemelgebied: \'s nachts geen lantaarnpalen, dus de mooiste sterrenhemel van Nederland.'},
+ {id:'s8',name:'Laadpaal bij de punterverhuur',place:'Giethoorn, Overijssel',lat:52.739,lng:6.077,types:['Type 2 (AC)'],kw:22,price:0.45,scene:['Dorp','Meer'],camper:['Water/toilet','Horeca op loopafstand'],desc:'Laadpaal op de grote parkeerplaats aan de rand van het dorp; de rest doe je met de boot.'}
+];
+const SAMPLE_REV=[['s1',5,'Zonsondergang boven zee terwijl de accu vol liep. Prima plek met 7,4 m camper.'],['s1',4,'In de zomer druk, buiten het seizoen top.'],['s7',5,'Onvergetelijk rustig. Neem een warme jas mee.'],['s2',4,'Mooi in het bos, wel traag laden.'],['s4',5,'Uitzicht is fenomenaal, snellader werkte prima.']];
+
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const okImg=u=>typeof u==='string'&&u.length<600000&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u);
+const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:null};
+const arr=v=>Array.isArray(v)?v.filter(x=>typeof x==='string'):[];
+const newId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+const fmtDate=t=>t?new Date(t).toLocaleDateString('nl-NL'):'';
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2800)}
+
+/* ---------------- toestand ---------------- */
+let spots=[];               // genormaliseerd: {...,avg,n}
+let cur={id:null,reviews:[],photos:[],unsub:null};
+let anonErr='',user=null,profile=null,isAdmin=false,reports=[],repUnsub=null,profUnsub=null;
+let selId=null,map=null,layer=null,me=null,rating=0,addPics=[];
+const filt=new Set();let q='';
+const blocked=()=>new Set((profile&&Array.isArray(profile.blocked)?profile.blocked:[]).map(b=>b&&b.uid).filter(Boolean));
+const canPost=()=>D.mode==='local'||(user&&profile&&typeof profile.termsAcceptedAt==='number');
+
+function norm(id,o){
+  const s=Object.assign({},o);s.id=id;s.lat=+s.lat;s.lng=+s.lng;
+  s.types=arr(s.types);s.scene=arr(s.scene);s.camper=arr(s.camper);
+  const n=Math.max(0,+s.ratingCount||0),sum=+s.ratingSum||0;s.n=n;s.avg=n?Math.min(5,Math.max(0,sum/n)):0;
+  if(!okImg(s.thumb))s.thumb='';
+  return s;
+}
+
+/* =======================================================================
+   DATALAAG — lokaal (demo) of Firebase (gedeeld)
+   ======================================================================= */
+const D={mode:'local'};
+
+/* ---- lokaal ---- */
+const LOC={
+  spots(){return ls.get('lp_spots',[])},rev(){return ls.get('lp_reviews',[])},ph(){return ls.get('lp_photos',[])},
+  all(){
+    const sampleRev=SAMPLE_REV.map(([spot,stars,text],i)=>({id:'r'+i,spot,stars,text,authorName:'Demo',ts:1732000000000+i*1e8}));
+    const revs=sampleRev.concat(LOC.rev());
+    return {revs,list:SAMPLE.map(s=>Object.assign({authorName:'Demo',ts:1730000000000},s)).concat(LOC.spots()).map(s=>{
+      const r=revs.filter(x=>x.spot===s.id);return norm(s.id,Object.assign({},s,{ratingCount:r.length,ratingSum:r.reduce((a,b)=>a+(+b.stars||0),0)}))})};
+  },
+  push(k,obj){const c=ls.get(k,[]);c.push(obj);if(!ls.set(k,c))throw {code:k==='lp_photos'?'full':'local'}},
+};
+function localInit(){
+  D.mode='local';$('#mode').textContent='Demo · dit toestel';
+  const refresh=()=>{spots=LOC.all().list;render();if(cur.id)D.watchSpot(cur.id)};
+  D.refresh=refresh;
+  D.watchSpot=id=>{const a=LOC.all();cur.reviews=a.revs.filter(r=>r.spot===id);cur.photos=LOC.ph().filter(p=>p.spot===id);if(selId===id)fillSheet(id)};
+  D.addSpot=async(s,imgs)=>{s.id=newId('p');s.authorName=ls.get('lp_name','')||'Ik';s.ts=Date.now();LOC.push('lp_spots',s);for(const img of imgs)LOC.push('lp_photos',{id:newId('f'),spot:s.id,img,authorName:s.authorName,ts:Date.now()});refresh();return s.id};
+  D.addReview=async(spot,stars,text)=>{LOC.push('lp_reviews',{id:newId('r'),spot,stars,text,authorName:ls.get('lp_name','')||'Ik',ts:Date.now()});refresh()};
+  D.addPhotos=async(spot,imgs)=>{for(const img of imgs)LOC.push('lp_photos',{id:newId('f'),spot,img,authorName:ls.get('lp_name','')||'Ik',ts:Date.now()});refresh()};
+  refresh();renderAcct();
+}
+
+/* ---- Firebase ---- */
+let F=null,db=null,auth=null;
+async function cloudInit(){
+  $('#mode').textContent='Verbinden…';
+  D.mode='cloud';D.loaded=false;render();
+  const limit=new Promise((_,rej)=>setTimeout(()=>rej(new Error('Firebase reageert niet binnen 15 seconden')),15000));
+  const [app,a,fs]=await Promise.race([Promise.all([import(FB_BASE+'/firebase-app.js'),import(FB_BASE+'/firebase-auth.js'),import(FB_BASE+'/firebase-firestore.js')]),limit]);
+  F=Object.assign({},app,a,fs);
+  const fa=F.initializeApp(FIREBASE_CONFIG);
+  auth=F.getAuth(fa);db=F.getFirestore(fa);
+  D.mode='cloud';$('#mode').textContent='Gedeelde kaart · laden…';
+  let first=true;const slow=setTimeout(()=>{if(first)$('#mode').textContent='Gedeelde kaart · geen verbinding'},10000);
+  F.onSnapshot(F.collection(db,'spots'),snap=>{
+    if(first){first=false;clearTimeout(slow);D.loaded=true}
+    $('#mode').textContent=snap.metadata&&snap.metadata.fromCache?'Gedeelde kaart · offline':'Gedeelde kaart';
+    spots=snap.docs.map(d=>norm(d.id,d.data()||{})).filter(s=>isFinite(s.lat)&&isFinite(s.lng));render();
+  },e=>{clearTimeout(slow);$('#mode').textContent='Gedeelde kaart · fout';console.warn(e);
+    showErr('Database: '+((e&&e.code)==='permission-denied'?'geen toegang. Zijn de regels uit firestore.rules geplakt en gepubliceerd (stap 3)?':errMsg(e)))});
+  F.onAuthStateChanged(auth,u=>{
+    if(profUnsub){profUnsub();profUnsub=null}if(repUnsub){repUnsub();repUnsub=null}
+    user=u?{uid:u.uid,email:u.email,anon:!!u.isAnonymous}:null;profile=null;isAdmin=false;reports=[];
+    if(!u){F.signInAnonymously(auth).then(()=>{anonErr=''}).catch(err=>{anonErr=(err&&err.code)||'fout';console.warn(err);showErr('Inloggen bij Firebase mislukt: '+errMsg(err));renderAcct();gateAdd()})}
+    if(u){
+      profUnsub=F.onSnapshot(F.doc(db,'users',u.uid),d=>{profile=d.exists()?d.data():{};render();renderAcct();gateAdd()},()=>{});
+      F.getDoc(F.doc(db,'admins',u.uid)).then(d=>{isAdmin=d.exists();if(isAdmin)watchReports();renderAcct();if(selId)fillSheet(selId)}).catch(()=>{});
+    }
+    render();renderAcct();gateAdd();
+  });
+  const spotRef=id=>F.doc(db,'spots',id);
+  D.watchSpot=id=>{
+    if(cur.unsub)cur.unsub();
+    const u1=F.onSnapshot(F.query(F.collection(db,'reviews'),F.where('spot','==',id)),s=>{if(cur.id!==id)return;cur.reviews=s.docs.map(d=>Object.assign({id:d.id},d.data()));if(selId===id)fillSheet(id)},()=>{});
+    const u2=F.onSnapshot(F.query(F.collection(db,'photos'),F.where('spot','==',id)),s=>{if(cur.id!==id)return;cur.photos=s.docs.map(d=>Object.assign({id:d.id},d.data()));if(selId===id)fillSheet(id)},()=>{});
+    cur.unsub=()=>{u1();u2()};
+  };
+  const me_=()=>({author:user.uid,authorName:(profile&&profile.name)||'Camperaar'});
+  D.addSpot=async(s,imgs)=>{
+    const ref=F.doc(F.collection(db,'spots'));
+    await F.setDoc(ref,Object.assign(s,me_(),{ts:Date.now(),ratingSum:0,ratingCount:0}));
+    for(const img of imgs)await F.setDoc(F.doc(F.collection(db,'photos')),Object.assign({spot:ref.id,img,ts:Date.now()},me_()));
+    return ref.id;
+  };
+  D.addReview=async(spot,stars,text)=>{
+    const b=F.writeBatch(db);
+    b.set(F.doc(db,'reviews',spot+'_'+user.uid),Object.assign({spot,stars,text,ts:Date.now()},me_()));
+    b.update(spotRef(spot),{ratingSum:F.increment(stars),ratingCount:F.increment(1)});
+    await b.commit();
+  };
+  D.addPhotos=async(spot,imgs)=>{for(const img of imgs)await F.setDoc(F.doc(F.collection(db,'photos')),Object.assign({spot,img,ts:Date.now()},me_()))};
+  D.deleteReview=async r=>{
+    const b=F.writeBatch(db);b.delete(F.doc(db,'reviews',r.id));
+    const sp=await F.getDoc(spotRef(r.spot));
+    if(sp.exists())b.update(spotRef(r.spot),{ratingSum:F.increment(-(+r.stars||0)),ratingCount:F.increment(-1)});
+    await b.commit();
+  };
+  D.deletePhoto=async p=>F.deleteDoc(F.doc(db,'photos',p.id));
+  D.setNdw=async(id,v)=>F.updateDoc(spotRef(id),{ndwId:v}); // alleen beheerder (regels)
+  D.deleteSpot=async id=>{
+    if(isAdmin){ // opruimen: reviews en foto's van deze plek
+      for(const c of ['reviews','photos']){const s=await F.getDocs(F.query(F.collection(db,c),F.where('spot','==',id)));for(const d of s.docs)await F.deleteDoc(d.ref)}
+    }
+    await F.deleteDoc(spotRef(id));
+  };
+  D.report=async r=>F.setDoc(F.doc(F.collection(db,'reports')),Object.assign(r,{reporter:user.uid,ts:Date.now(),status:'open'}));
+  D.setBlocked=async list=>F.updateDoc(F.doc(db,'users',user.uid),{blocked:list});
+  D.signIn=(e,p)=>F.signInWithEmailAndPassword(auth,e,p);
+  D.reset=e=>F.sendPasswordResetEmail(auth,e);
+  D.signOut=()=>F.signOut(auth);
+  D.acceptTerms=async name=>{const d={name:name||(profile&&profile.name)||'Camperaar',termsAcceptedAt:Date.now(),blocked:(profile&&profile.blocked)||[]};await F.setDoc(F.doc(db,'users',user.uid),d);profile=Object.assign({},profile,d)};
+  D.rename=async name=>F.updateDoc(F.doc(db,'users',user.uid),{name});
+  D.deleteAccount=async pw=>{
+    const u=auth.currentUser;
+    if(!u.isAnonymous)await F.reauthenticateWithCredential(u,F.EmailAuthProvider.credential(u.email,pw));
+    const mine=async c=>(await F.getDocs(F.query(F.collection(db,c),F.where('author','==',u.uid)))).docs;
+    for(const d of await mine('reviews'))await D.deleteReview(Object.assign({id:d.id},d.data()));
+    for(const d of await mine('photos'))await F.deleteDoc(d.ref);
+    for(const d of await mine('spots'))await F.deleteDoc(d.ref);
+    await F.deleteDoc(F.doc(db,'users',u.uid));
+    await F.deleteUser(u);
+  };
+  D.closeReport=id=>F.updateDoc(F.doc(db,'reports',id),{status:'done',handledBy:user.uid,handledAt:Date.now()});
+  D.removeTarget=async r=>{
+    if(r.kind==='spot')await D.deleteSpot(r.target);
+    else if(r.kind==='photo')await F.deleteDoc(F.doc(db,'photos',r.target));
+    else if(r.kind==='review'){const d=await F.getDoc(F.doc(db,'reviews',r.target));if(d.exists())await D.deleteReview(Object.assign({id:d.id},d.data()))}
+  };
+  D.importSamples=async()=>{for(const s of SAMPLE){const o=Object.assign({},s);delete o.id;await F.setDoc(F.doc(F.collection(db,'spots')),Object.assign(o,me_(),{ts:Date.now(),ratingSum:0,ratingCount:0}))}};
+  function watchReports(){
+    repUnsub=F.onSnapshot(F.query(F.collection(db,'reports'),F.where('status','==','open')),s=>{reports=s.docs.map(d=>Object.assign({id:d.id},d.data())).sort((a,b)=>(b.ts||0)-(a.ts||0));renderAcct()},()=>{});
+  }
+}
+
+function errMsg(e){
+  const c=(e&&e.code)||'';
+  if(/^auth\/api-key-not-valid/.test(c))return 'De apiKey in de Firebase-instellingen klopt niet. Kopieer hem opnieuw (Project settings > General > Web API Key).';
+  const m={'auth/configuration-not-found':'Authentication is nog niet gestart in Firebase: open Security > Authentication en klik Get started (stap 2).','auth/invalid-api-key':'De apiKey in de Firebase-instellingen klopt niet. Kopieer hem opnieuw.','not-found':'De database bestaat nog niet: maak hem aan onder Databases & Storage > Firestore (stap 3).','failed-precondition':'De database is nog niet klaar of bestaat niet (stap 3).','auth/invalid-credential':'E-mailadres of wachtwoord klopt niet.','auth/wrong-password':'Wachtwoord klopt niet.','auth/user-not-found':'Geen account met dit e-mailadres.','auth/email-already-in-use':'Dit e-mailadres heeft al een account. Kies "Inloggen".','auth/credential-already-in-use':'Dit e-mailadres heeft al een account. Kies "Inloggen".','auth/operation-not-allowed':'Deze inlogmethode staat nog niet aan in Firebase (zie handleiding).','auth/admin-restricted-operation':'Anoniem gebruik staat nog niet aan in Firebase (zie handleiding).','auth/missing-password':'Vul een wachtwoord in.','auth/weak-password':'Kies een wachtwoord van minstens 6 tekens.','auth/invalid-email':'Dit is geen geldig e-mailadres.','auth/too-many-requests':'Te veel pogingen. Probeer het over een paar minuten opnieuw.','auth/network-request-failed':'Geen internetverbinding.','auth/requires-recent-login':'Log opnieuw in en probeer het nog eens.','permission-denied':'Dit mag (nog) niet. Ben je ingelogd en heb je de voorwaarden geaccepteerd?','unavailable':'Geen verbinding met de server. Probeer het later opnieuw.','full':'De opslag op dit toestel is vol. Voeg minder foto\'s toe.','local':'Opslaan op dit toestel lukte niet.'};
+  return m[c]||m[c.replace('firestore/','')]||'Er ging iets mis'+(c?' ('+c+')':'')+'. Probeer het opnieuw.';
+}
+
+/* =======================================================================
+   KAART + LIJST
+   ======================================================================= */
+function visible(){
+  const t=q.trim().toLowerCase(),bl=blocked();
+  return spots.filter(s=>{
+    if(s.author&&bl.has(s.author))return false;
+    if(t&&!(s.name+' '+(s.place||'')+' '+s.scene.join(' ')+' '+s.types.join(' ')).toLowerCase().includes(t))return false;
+    for(const f of filt){if(!s.types.includes(f)&&!s.scene.includes(f)&&!s.camper.includes(f))return false}
+    return isFinite(s.lat)&&isFinite(s.lng);
+  });
+}
+const CHIPS=['CCS (DC snel)','Type 2 (AC)','CEE blauw (camper)','Horeca op loopafstand','Zee','Bos','Meer','Bergen','Uitzicht','Rustig','Overnachten toegestaan','Lange campers (>7 m)'];
+$('#chips').innerHTML=CHIPS.map(c=>`<button class="chip" aria-pressed="false" data-c="${esc(c)}">${esc(c.replace(' toegestaan','').replace(' (camper)','').replace(' op loopafstand',' dichtbij'))}</button>`).join('');
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const c=b.dataset.c;filt.has(c)?filt.delete(c):filt.add(c);b.setAttribute('aria-pressed',filt.has(c));render()});
+$('#q').addEventListener('input',e=>{q=e.target.value;render()});
+const checks=(el,list,name)=>{$(el).innerHTML=list.map(v=>`<label><input type="checkbox" name="${name}" value="${esc(v)}">${esc(v)}</label>`).join('')};
+checks('#fTypes',TYPES,'types');checks('#fScene',SCENE,'scene');checks('#fCamper',CAMPER,'camper');
+
+const LOCAL_FILE=location.protocol==='file:';
+const BRT_REST='https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/standaard/EPSG:3857/{z}/{x}/{y}.png';
+const BRT_KVP='https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=standaard&STYLE=default&FORMAT=image/png&TILEMATRIXSET=EPSG:3857&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}';
+let baseTiles=null,airTiles=null;
+function toggleAerial(){
+  if(!map){toast('Kaart niet beschikbaar');return}
+  const b=$('#airBtn'),on=!b.classList.contains('on');
+  if(on){
+    if(!airTiles){let sw=false;airTiles=L.tileLayer(PDOK(PDOK_SETS[0]),{maxZoom:19,maxNativeZoom:19,attribution:'Luchtfoto © Beeldmateriaal Nederland / PDOK (CC BY 4.0)'});
+      airTiles.on('tileerror',()=>{if(!sw){sw=true;airTiles.setUrl(PDOK(PDOK_SETS[1]))}})}
+    if(baseTiles)map.removeLayer(baseTiles);airTiles.addTo(map);
+    if(map.getZoom()<15)toast('Luchtfoto (alleen Nederland). Zoom in voor detail.');
+  }else{map.removeLayer(airTiles);if(baseTiles)baseTiles.addTo(map)}
+  b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);
+}
+function initMap(){
+  if(!window.L){return}
+  map=L.map('map',{zoomControl:false}).setView([51.9,5.4],7);
+  L.control.zoom({position:'bottomright'}).addTo(map);
+  // OpenStreetMap weigert kaarttegels voor een los geopend bestand (file://): dan de open achtergrondkaart van PDOK (alleen NL).
+  let tl;
+  if(LOCAL_FILE){
+    let sw=false;
+    tl=L.tileLayer(BRT_REST,{maxZoom:19,attribution:'Kaart © <a href="https://www.kadaster.nl">Kadaster</a> / PDOK (CC BY 4.0) · gegevens © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+    tl.on('tileerror',()=>{if(!sw){sw=true;tl.setUrl(BRT_KVP)}});
+    $('.note').textContent='Losse laptopversie: OpenStreetMap blokkeert kaarttegels voor een los bestand, daarom de kaart van PDOK. Die toont alleen Nederland; spelden in België en Luxemburg staan er wel.';
+    setTimeout(()=>toast('Laptopversie: kaartondergrond alleen voor Nederland'),1500);
+  }else{
+    tl=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+  }
+  baseTiles=tl;
+  let bad=0,good=0;tl.on('tileerror',()=>{bad++;if(!good&&bad>2)$('#map').classList.add('notiles')});tl.on('tileload',()=>{good++;$('#map').classList.remove('notiles')});
+  layer=L.layerGroup().addTo(map);ocmLayer=L.layerGroup().addTo(map);
+  map.on('dragstart',()=>{userMoved=true});
+}
+function pinHtml(s){return `<div class="pin${s.avg>=4.5?' top':''}${s.id===selId?' sel':''}"><b></b><i>${s.n?s.avg.toFixed(1).replace('.',','):'⚡'}</i></div>`}
+function drawPins(list){
+  if(map){layer.clearLayers();for(const s of list)L.marker([s.lat,s.lng],{icon:L.divIcon({html:pinHtml(s),className:'',iconSize:[38,46],iconAnchor:[19,46]}),title:s.name}).on('click',()=>openSpot(s.id)).addTo(layer);return}
+  const el=$('#map');el.classList.add('notiles');const W=el.clientWidth||360,H=el.clientHeight||500,la=[49.8,53.7],lo=[2.8,8.2];
+  const px=(lat,lng)=>[(lng-lo[0])/(lo[1]-lo[0])*(W-40)+20,(1-(lat-la[0])/(la[1]-la[0]))*(H-60)+50];
+  el.innerHTML=list.map(s=>{const [x,y]=px(s.lat,s.lng);return `<button style="position:absolute;left:${(x-19).toFixed(0)}px;top:${(y-46).toFixed(0)}px;border:0;background:none;padding:0" data-id="${esc(s.id)}" aria-label="${esc(s.name)}">${pinHtml(s)}</button>`}).join('')
+    +(me?(([x,y])=>`<div class="me-dot" style="position:absolute;left:${(x-11).toFixed(0)}px;top:${(y-11).toFixed(0)}px" aria-label="Jouw locatie"><i></i><b></b></div>`)(px(me[0],me[1])):'');
+}
+$('#map').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b)openSpot(b.dataset.id)});
+function dist(s){if(!me)return null;const r=Math.PI/180,dLa=(s.lat-me[0])*r,dLo=(s.lng-me[1])*r;const a=Math.sin(dLa/2)**2+Math.cos(me[0]*r)*Math.cos(s.lat*r)*Math.sin(dLo/2)**2;return 12742*Math.asin(Math.sqrt(a))}
+const starStr=n=>{const f=Math.round(n);return '★'.repeat(f)+'☆'.repeat(5-f)};
+function sceneIcon(s){const sc=s.scene;const c=sc.includes('Zee')||sc.includes('Meer')||sc.includes('Rivier')?'#3aa6c9':sc.includes('Bos')?'#3f8f57':sc.includes('Bergen')?'#8a7a6a':'#0b6e6e';
+  return `<svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true"><rect width="76" height="76" fill="${c}" opacity=".25"/><circle cx="56" cy="20" r="9" fill="#ffb347"/><path d="M0 56 L22 34 L38 48 L52 36 L76 56 V76 H0Z" fill="${c}"/><rect x="30" y="44" width="16" height="22" rx="3" fill="#fff"/><path d="M39 48l-4 7h3l-2 6 6-8h-3l2-5z" fill="#ff6b4a"/></svg>`}
+function render(){
+  const list=visible();drawPins(list);
+  const sort=$('#sort').value;
+  const sorted=list.slice().sort((a,b)=>sort==='new'?(b.ts||0)-(a.ts||0):sort==='kw'?(b.kw||0)-(a.kw||0):sort==='dist'&&me?dist(a)-dist(b):(b.avg-a.avg)||(b.n-a.n));
+  $('#count').textContent=sorted.length+(sorted.length===1?' plek':' plekken');
+  const empty=!spots.length&&D.mode==='cloud',loading=D.mode==='cloud'&&!D.loaded;
+  $('#list').innerHTML=sorted.length?sorted.map(s=>{const d=dist(s);
+    return `<button class="item" data-id="${esc(s.id)}"><div class="thumb">${s.thumb?`<img alt="" src="${s.thumb}">`:sceneIcon(s)}</div><div><h3>${esc(s.name)}</h3>
+    <div class="meta">${esc(s.place||'')}${d!=null?' · '+d.toFixed(0)+' km':''}</div>
+    <div class="meta"><span class="stars">${s.n?starStr(s.avg):''}</span> ${s.n?s.avg.toFixed(1).replace('.',',')+' ('+s.n+')':'Nog geen reviews'}${s.kw?' · '+esc(s.kw)+' kW':''}</div>
+    <div class="tags">${s.types.map(t=>`<span class="tag ch">${esc(t)}</span>`).join('')}${s.scene.slice(0,3).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div></div></button>`}).join('')
+    :loading?`<div class="empty">Laden…</div>`:empty?`<div class="empty">Nog geen laadplekken op de gedeelde kaart.<br>Voeg de eerste toe!<br><br><button class="btn" data-go="add">Plek toevoegen</button></div>`
+    :`<div class="empty">Geen plekken gevonden met deze filters.<br><br><button class="btn ghost" id="clr">Filters wissen</button></div>`;
+  if(selId&&$('#sheet').classList.contains('on'))fillSheet(selId);
+}
+$('#list').addEventListener('click',e=>{
+  if(e.target.id==='clr'){filt.clear();q='';$('#q').value='';document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed','false'));render();return}
+  const g=e.target.closest('[data-go]');if(g){go(g.dataset.go);return}
+  const b=e.target.closest('.item');if(b)openSpot(b.dataset.id)});
+$('#sort').addEventListener('change',()=>{if($('#sort').value==='dist'&&!me)locate();render()});
+
+/* =======================================================================
+   LIVE STATUS — open data van NDW (DOT-NL, alleen Nederland, CC0)
+   Per plek een klein vak (±140 m) opvragen; de dichtstbijzijnde laadlocatie
+   binnen 60 m wordt getoond, tenzij een beheerder er een heeft vastgezet.
+   ======================================================================= */
+const NDW_URL='https://dotnl.ndw.nu/api/rest/geojson/dynamic-road-status/charge-point-data/v1/features?bbox=';
+const NDW_TTL=120000,NDW_NEAR=60;
+const ndwCache={};   // spotId -> {at, st:'load'|'ok'|'err', feats:[]}
+function mDist(a,b,c,d){const r=Math.PI/180,x=(d-b)*r*Math.cos((a+c)/2*r),y=(c-a)*r;return Math.sqrt(x*x+y*y)*6371000}
+function ago(t){const m=Math.round((Date.now()-t)/60000);if(m<1)return 'zojuist';if(m<60)return m+' min geleden';const h=Math.round(m/60);if(h<48)return h+' uur geleden';return Math.round(h/24)+' dagen geleden'}
+function ndwPlug(t){t=String(t||'').toUpperCase();return /COMBO/.test(t)?'CCS':/CHADEMO/.test(t)?'CHAdeMO':/62196_T2/.test(t)?'Type 2':/62196_T1/.test(t)?'Type 1':/60309/.test(t)?'CEE':/DOMESTIC/.test(t)?'Schuko':t?t.replace(/_/g,' ').toLowerCase():'aansluiting'}
+function ndwPinned(s){if(s.ndwId)return String(s.ndwId);if(D.mode==='local'){const m=ls.get('lp_ndwpin',{})||{};return m[s.id]||''}return ''}
+function ndwParse(text,s){
+  let j;try{j=JSON.parse(text)}catch(e){return null}
+  if(!j||!Array.isArray(j.features))return null;
+  return j.features.map(f=>{
+    const c=(f&&f.geometry&&f.geometry.coordinates)||[],p=(f&&f.properties)||{},av=Array.isArray(p.availabilities)?p.availabilities:[];
+    return {id:String(f&&f.id||''),lat:+c[1],lng:+c[0],addr:String(p.address||'').slice(0,80),op:String(p.operator_name||p.owner_name||'').slice(0,60),upd:Date.parse(p.last_updated)||0,
+      groups:av.map(a=>({plug:ndwPlug(a.connector_type),kw:+a.power_max>0?Math.round(+a.power_max/1000):0,free:Math.max(0,Math.floor(+a.available||0)),total:Math.max(0,Math.floor(+a.total||0))})),
+      d:mDist(s.lat,s.lng,+c[1],+c[0])};
+  }).filter(f=>f.id&&isFinite(f.d)).sort((a,b)=>a.d-b.d);
+}
+function ndwPick(s,feats){const pin=ndwPinned(s);if(pin==='none')return null;if(pin){const f=feats.find(x=>x.id===pin);if(f)return f}return feats.find(f=>f.d<=NDW_NEAR)||null}
+async function ndwLoad(s,force){
+  const c=ndwCache[s.id];if(c&&c.st==='load')return;if(!force&&c&&Date.now()-c.at<NDW_TTL){ndwShow(s.id);return}
+  ndwCache[s.id]={at:Date.now(),st:'load',feats:c?c.feats:[]};ndwShow(s.id);
+  const dy=0.0013,dx=0.0021,bbox=[s.lng-dx,s.lat-dy,s.lng+dx,s.lat+dy].map(v=>v.toFixed(6)).join(',');
+  let st='err',feats=[];
+  try{const r=await httpGet(NDW_URL+bbox);if(r.status>=200&&r.status<300){const f=ndwParse(r.text,s);if(f){feats=f;st='ok'}}}catch(e){}
+  ndwCache[s.id]={at:Date.now(),st,feats};ndwShow(s.id);
+}
+function ndwShow(id){if(selId!==id)return;const b=$('#ndwBox'),s=spots.find(x=>x.id===id);if(b&&s)b.innerHTML=ndwHtml(s)}
+function ndwHtml(s){
+  const c=ndwCache[s.id];if(!c)return '';
+  const canPin=D.mode==='local'||isAdmin,src=`<a href="https://www.ndw.nu" target="_blank" rel="noopener">NDW</a>`;
+  if(c.st==='load'&&!c.feats.length)return `<div class="ndw"><span class="dot"></span><span class="meta">Live status ophalen…</span></div>`;
+  if(c.st==='err')return `<div class="ndw"><span class="dot"></span><div><span class="meta">Live status is nu niet op te halen.</span> <button class="link" data-ndw="re">Opnieuw</button></div></div>`;
+  const f=ndwPick(s,c.feats);
+  if(!f)return `<div class="ndw"><span class="dot"></span><div><span class="meta">${ndwPinned(s)==='none'?'Live status staat uit voor deze plek.':'Geen live status bekend voor deze laadpaal. Alleen Nederlandse laadpalen waarvan de exploitant gegevens deelt, hebben live status.'}</span>${canPin&&c.feats.length?` <button class="link" data-ndw="pick">Kies laadpaal (${c.feats.length} in de buurt)</button>`:''}</div></div>`;
+  const free=f.groups.reduce((a,g)=>a+g.free,0),total=f.groups.reduce((a,g)=>a+g.total,0),old=f.upd&&Date.now()-f.upd>6*3600e3;
+  const cls=old||!total?'':free?'ok':'busy';
+  const head=!total?'Status onbekend':free?`${free} van ${total} vrij`:(total===1?'Bezet of buiten gebruik':`Alle ${total} bezet of buiten gebruik`);
+  const when=f.upd?(old?' · laatst bijgewerkt '+ago(f.upd)+', mogelijk verouderd':' · '+ago(f.upd)):'';
+  const grp=f.groups.length>1?f.groups.map(g=>`<div class="grp">${esc(g.plug)}${g.kw?' · '+g.kw+' kW':''}: ${g.free} van ${g.total} vrij</div>`).join(''):(f.groups[0]?`<div class="grp">${esc(f.groups[0].plug)}${f.groups[0].kw?' · '+f.groups[0].kw+' kW':''}</div>`:'');
+  return `<div class="ndw ${cls}"><span class="dot"></span><div><b>${head}</b><span class="meta">${esc(when)}</span>${grp}
+    <div class="small meta">${esc(f.op||'Laadpaal')}${f.addr?' · '+esc(f.addr):''}${f.d>20?' · '+Math.round(f.d)+' m verderop':''} · bron ${src} · <button class="link" data-ndw="re">${c.st==='load'?'Bezig…':'Ververs'}</button>${canPin?` · <button class="link" data-ndw="pick">Andere laadpaal</button>`:''}</div></div></div>`;
+}
+function ndwPickDialog(s){
+  const c=ndwCache[s.id];if(!c)return;const pin=ndwPinned(s),cur_=ndwPick(s,c.feats);
+  const row=f=>{const fr=f.groups.reduce((a,g)=>a+g.free,0),t=f.groups.reduce((a,g)=>a+g.total,0);
+    return `<button class="rep" style="display:block;width:100%;text-align:left;cursor:pointer" data-ndwpin="${esc(f.id)}" data-spot="${esc(s.id)}"><b>${Math.round(f.d)} m</b> · ${esc(f.op||'Laadpaal')}${f.addr?' · '+esc(f.addr):''}${cur_&&cur_.id===f.id?' <span class="tag">✓ nu gekozen</span>':''}<div class="small meta">${esc([...new Set(f.groups.map(g=>g.plug+(g.kw?' '+g.kw+' kW':'')))].join(', ')||'?')} · ${fr} van ${t} vrij</div></button>`};
+  modal(`<h3>Welke laadpaal hoort bij deze plek?</h3><p class="small meta">Laadlocaties van NDW binnen ongeveer 140 m van ${esc(s.name)}.${D.mode==='local'?' (Demo: alleen op dit toestel.)':''}</p>
+   <div style="display:grid;gap:8px">${c.feats.slice(0,12).map(row).join('')||'<p class="meta">Geen laadlocaties gevonden.</p>'}</div>
+   <div class="row" style="margin-top:12px">${pin?`<button class="btn ghost" data-ndwpin="" data-spot="${esc(s.id)}">Automatisch (dichtstbij)</button>`:''}${pin!=='none'?`<button class="btn ghost" data-ndwpin="none" data-spot="${esc(s.id)}">Geen live status tonen</button>`:''}<button class="btn ghost" data-close>Sluiten</button></div>`);
+}
+async function ndwSetPin(spotId,v){
+  try{
+    if(D.mode==='local'){const m=ls.get('lp_ndwpin',{})||{};if(v)m[spotId]=v;else delete m[spotId];ls.set('lp_ndwpin',m)}
+    else{if(!isAdmin)return;await D.setNdw(spotId,v);const s=spots.find(x=>x.id===spotId);if(s)s.ndwId=v}
+    closeModal();ndwShow(spotId);toast(v==='none'?'Live status uit voor deze plek':v?'Laadpaal gekoppeld':'Weer automatisch');
+  }catch(e){toast('Opslaan mislukt: '+(e.code||e.message||e))}
+}
+
+/* =======================================================================
+   DETAILVEL
+   ======================================================================= */
+function openSpot(id){
+  curSug=null;selId=id;if(cur.id!==id){if(cur.unsub)cur.unsub();cur={id,reviews:[],photos:[],unsub:null};D.watchSpot(id)}
+  fillSheet(id);$('#sheet').classList.add('on');
+  const s=spots.find(x=>x.id===id);if(map&&s){map.panTo([s.lat,s.lng]);drawPins(visible())}
+  if(s)ndwLoad(s);
+}
+function closeSheet(){curSug=null;$('#sheet').classList.remove('on');selId=null;drawPins(visible())}
+$('#sClose').addEventListener('click',closeSheet);
+const isMine=o=>D.mode==='cloud'&&user&&o.author===user.uid;
+const canAct=()=>D.mode==='cloud';
+function actions(kind,o,label){
+  if(!canAct())return '';
+  const btns=[];
+  if(isMine(o)||isAdmin)btns.push(`<button class="mini red" data-act="del" data-kind="${kind}" data-id="${esc(o.id)}">Verwijderen</button>`);
+  if(!isMine(o)){
+    btns.push(`<button class="mini" data-act="report" data-kind="${kind}" data-id="${esc(o.id)}">Melden</button>`);
+    if(o.author)btns.push(`<button class="mini" data-act="block" data-kind="${kind}" data-id="${esc(o.id)}">Blokkeer ${esc(label||'gebruiker')}</button>`);
+  }
+  return `<div class="acts">${btns.join('')}</div>`;
+}
+function fillSheet(id){
+  const s=spots.find(x=>x.id===id);if(!s){closeSheet();return}
+  const keep=$('#revForm textarea'),kept=keep?keep.value:'',hadFocus=keep&&document.activeElement===keep,scr=$('#sheet').scrollTop;
+  const bl=blocked();
+  const revs=cur.reviews.filter(r=>!(r.author&&bl.has(r.author))).sort((a,b)=>(b.ts||0)-(a.ts||0));
+  const ph=cur.photos.filter(p=>okImg(p.img)&&!(p.author&&bl.has(p.author))).sort((a,b)=>(a.ts||0)-(b.ts||0));
+  const d=dist(s),myRev=user&&cur.reviews.find(r=>r.author===user.uid);
+  $('#sTitle').textContent=s.name;
+  const nav=`https://www.google.com/maps/dir/?api=1&destination=${(+s.lat).toFixed(5)},${(+s.lng).toFixed(5)}`;
+  $('#sBody').innerHTML=`${ph.length?`<div class="gal">${ph.map((p,i)=>`<div class="phwrap${ph.length===1?' one':''}"><button data-ph="${i}" aria-label="Foto ${i+1} vergroten"><img alt="" src="${p.img}"></button>${canAct()&&!isMine(p)?`<button class="flag" data-act="report" data-kind="photo" data-id="${esc(p.id)}">Melden</button>`:''}${(isMine(p)||isAdmin)?`<button class="flag" style="right:auto;left:8px" data-act="del" data-kind="photo" data-id="${esc(p.id)}">Verwijder</button>`:''}</div>`).join('')}</div>`:''}
+   <p class="meta" style="margin:8px 0 0">${esc(s.place||'')}${d!=null?' · '+d.toFixed(0)+' km van je af':''}${s.authorName==='Demo'?' · bedachte voorbeeldplek':s.authorName?' · toegevoegd door '+esc(s.authorName):''}</p>
+   <div class="facts"><div class="fact"><b><span class="stars">${s.n?starStr(s.avg):'–'}</span></b><span>${s.n?s.avg.toFixed(1).replace('.',',')+' uit '+s.n+' review'+(s.n===1?'':'s'):'Nog geen reviews'}</span></div>
+   <div class="fact"><b>${s.kw?esc(s.kw)+' kW':'?'}</b><span>max. vermogen</span></div>
+   <div class="fact"><b>${s.price!=null&&s.price!==''&&isFinite(+s.price)?'€ '+(+s.price).toFixed(2).replace('.',','):'?'}</b><span>per kWh</span></div></div>
+   <div id="ndwBox">${ndwHtml(s)}</div>
+   <div class="tags">${s.types.map(t=>`<span class="tag ch">${esc(t)}</span>`).join('')}</div>
+   <div class="tags">${s.scene.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${s.camper.map(t=>`<span class="tag">✓ ${esc(t)}</span>`).join('')}</div>
+   ${s.desc?`<p>${esc(s.desc)}</p>`:''}
+   <div class="row" style="margin-top:12px"><a class="btn" href="${nav}" target="_blank" rel="noopener">Navigeer erheen</a><button class="btn ghost" id="copyCo">Kopieer coördinaten</button></div>
+   ${s.operator?`<p class="small" style="margin-bottom:0">Exploitant: ${/^https:\/\//.test(s.url||'')?`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.operator)}</a>`:esc(s.operator)}</p>`:''}
+   ${s.source==='osm'&&s.osmRef?`<p class="srcnote">Gevonden met de verkenner · kaartgegevens © <a href="https://www.openstreetmap.org/${esc(s.osmRef)}" target="_blank" rel="noopener">OpenStreetMap</a>-bijdragers</p>`:''}
+   ${s.source==='ocm'&&s.ocmId?`<p class="srcnote">Laadpaalgegevens: <a href="https://openchargemap.org/site/poi/details/${esc(s.ocmId)}" target="_blank" rel="noopener">Open Charge Map</a></p>`:''}
+   ${actions('spot',s,s.authorName)}
+   <h4>Foto's (${ph.length})</h4>
+   <div class="row"><span class="btn ghost filebtn">Maak foto<input type="file" accept="image/*" capture="environment" data-target="spot" aria-label="Maak foto van deze plek"></span><span class="btn ghost filebtn">Uit galerij<input type="file" accept="image/*" multiple data-target="spot" aria-label="Foto's van deze plek uit galerij"></span></div>
+   <p class="err" id="phErr"></p>
+   <h4>Review schrijven</h4>
+   ${myRev?`<p class="meta">Je hebt deze plek al beoordeeld. Verwijder je review hieronder om een nieuwe te schrijven.</p>`:`<form id="revForm" novalidate><div class="rate" id="rate" role="radiogroup" aria-label="Aantal sterren">${[1,2,3,4,5].map(n=>`<button type="button" role="radio" aria-checked="${n===rating}" class="${n<=rating?'on':''}" aria-label="${n} sterren" data-n="${n}">★</button>`).join('')}</div>
+   <textarea class="inp" name="text" maxlength="400" placeholder="Hoe was het laden, het uitzicht, de ruimte voor je camper?" aria-label="Je review"></textarea>
+   ${D.mode==='local'?`<input class="inp" name="author" maxlength="40" placeholder="Je naam" aria-label="Je naam" value="${esc(ls.get('lp_name',''))}">`:''}
+   <p class="err" id="revErr"></p><button class="btn acc" type="submit">Review plaatsen</button></form>`}
+   <h4>Reviews (${revs.length})</h4>
+   ${revs.length?revs.map(x=>`<div class="rev"><div class="revhead"><span class="stars">${starStr(+x.stars||0)}</span> <b>${esc(x.authorName||'Anoniem')}</b> <span class="meta">${fmtDate(x.ts)}</span></div>${x.text?`<p>${esc(x.text)}</p>`:''}${actions('review',x,x.authorName)}</div>`).join(''):'<p class="meta">Wees de eerste die deze plek beoordeelt.</p>'}`;
+  const ta=$('#revForm textarea');if(ta&&kept){ta.value=kept;if(hadFocus)ta.focus()}
+  $('#sheet').scrollTop=scr;
+}
+$('#sBody').addEventListener('click',async e=>{
+  const st=e.target.closest('#rate button');
+  if(st){rating=+st.dataset.n;document.querySelectorAll('#rate button').forEach(b=>{b.classList.toggle('on',+b.dataset.n<=rating);b.setAttribute('aria-checked',+b.dataset.n===rating)});return}
+  const g=e.target.closest('[data-ph]');
+  if(g){const bl=blocked();const ph=cur.photos.filter(p=>okImg(p.img)&&!(p.author&&bl.has(p.author))).sort((a,b)=>(a.ts||0)-(b.ts||0));const p=ph[+g.dataset.ph];if(p){$('#lbImg').src=p.img;$('#lbCap').textContent=(p.authorName?'Foto: '+p.authorName:'')+(p.ts?' · '+fmtDate(p.ts):'');$('#lb').classList.add('on')}return}
+  if(e.target.id==='copyCo'){const s=spots.find(x=>x.id===selId);navigator.clipboard?.writeText(`${s.lat}, ${s.lng}`).then(()=>toast('Coördinaten gekopieerd'),()=>toast(`${s.lat}, ${s.lng}`));return}
+  const nb=e.target.closest('[data-ndw]');if(nb){const s=spots.find(x=>x.id===selId);if(!s)return;if(nb.dataset.ndw==='re')ndwLoad(s,true);else ndwPickDialog(s);return}
+  const oa=e.target.closest('[data-ocmadd]');if(oa){ocmToForm(+oa.dataset.ocmadd);return}
+  const sa=e.target.closest('[data-sugadd]');if(sa){sugToForm(sa.dataset.sugadd);return}
+  const sr=e.target.closest('[data-sugrej]');if(sr){sugReject(sr.dataset.sugrej);return}
+  const ss=e.target.closest('[data-sugstep]');if(ss){sugStep(+ss.dataset.sugstep);return}
+  const a=e.target.closest('[data-act]');if(!a)return;
+  const kind=a.dataset.kind,id=a.dataset.id;
+  const obj=kind==='spot'?spots.find(s=>s.id===id):kind==='review'?cur.reviews.find(r=>r.id===id):cur.photos.find(p=>p.id===id);
+  if(!obj)return;
+  if(!user){toast(anonErr?errMsg({code:anonErr}):'Even geduld, verbinding maken…');return}
+  if(a.dataset.act==='report')reportDialog(kind,obj);
+  else if(a.dataset.act==='block')blockDialog(obj);
+  else if(a.dataset.act==='del')confirmDialog(kind==='spot'?'Deze laadplek verwijderen?':kind==='review'?'Deze review verwijderen?':'Deze foto verwijderen?','Dit kan niet ongedaan worden gemaakt.','Verwijderen',async()=>{
+    if(kind==='spot'){await D.deleteSpot(id);closeSheet()}else if(kind==='review')await D.deleteReview(obj);else await D.deletePhoto(obj);toast('Verwijderd')});
+});
+$('#sBody').addEventListener('submit',async e=>{
+  e.preventDefault();const f=e.target;if(f.id!=='revForm')return;
+  if(!rating){$('#revErr').textContent='Kies eerst 1 tot 5 sterren.';return}
+  if(!needPost(()=>{const rf=$('#revForm');if(rf)rf.requestSubmit()}))return;
+  if(f.author)ls.set('lp_name',f.author.value.trim().slice(0,40));
+  try{await D.addReview(selId,rating,f.text.value.trim().slice(0,400));rating=0;toast('Bedankt voor je review!')}catch(err){$('#revErr').textContent=errMsg(err)}
+});
+
+/* =======================================================================
+   DIALOGEN: melden, blokkeren, bevestigen, voorwaarden
+   ======================================================================= */
+function modal(html){$('#mbox').innerHTML=html;$('#modal').classList.add('on');const f=$('#mbox').querySelector('input,select,textarea,button');if(f)f.focus()}
+function closeModal(){$('#modal').classList.remove('on');$('#mbox').innerHTML=''}
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal'||e.target.closest('[data-close]'))closeModal()});
+function confirmDialog(title,text,ok,fn){
+  modal(`<h3>${esc(title)}</h3><p>${esc(text)}</p><p class="err" id="cErr"></p><div class="row"><button class="btn ghost" data-close>Annuleer</button><button class="btn acc" id="cOk">${esc(ok)}</button></div>`);
+  $('#cOk').onclick=async()=>{$('#cOk').disabled=true;try{await fn();closeModal()}catch(err){$('#cErr').textContent=errMsg(err);$('#cOk').disabled=false}};
+}
+function reportDialog(kind,o){
+  const what=kind==='spot'?'deze laadplek':kind==='review'?'deze review':'deze foto';
+  modal(`<h3>Melden</h3><p class="meta">Wat is er mis met ${what}? Een beheerder bekijkt je melding.</p>
+  <form id="repForm" novalidate><fieldset><legend>Reden</legend>${REASONS.map((r,i)=>`<label class="chk"><input type="radio" name="reason" value="${esc(r)}"${i===0?' checked':''}>${esc(r)}</label>`).join('')}</fieldset>
+  <label>Toelichting (optioneel)<textarea class="inp" name="note" maxlength="300"></textarea></label><p class="err" id="rErr"></p>
+  <div class="row"><button type="button" class="btn ghost" data-close>Annuleer</button><button class="btn acc" type="submit">Verstuur melding</button></div></form>`);
+  $('#repForm').onsubmit=async ev=>{ev.preventDefault();const f=ev.target;
+    const sp=kind==='spot'?o.id:o.spot,s=spots.find(x=>x.id===sp);
+    try{await D.report({kind,target:o.id,spot:sp,spotName:(s&&s.name||'').slice(0,80),targetAuthor:o.author||'',preview:kind==='photo'?'(foto)':String(kind==='spot'?o.name:o.text||'').slice(0,140),reason:f.reason.value,note:f.note.value.trim().slice(0,300)});closeModal();toast('Bedankt, je melding is verstuurd')}
+    catch(err){$('#rErr').textContent=errMsg(err)}};
+}
+function blockDialog(o){
+  confirmDialog(`${o.authorName||'Deze gebruiker'} blokkeren?`,'Je ziet dan geen plekken, reviews en foto\'s meer van deze gebruiker. Je kunt dit later ongedaan maken onder Profiel.','Blokkeren',async()=>{
+    const list=((profile&&profile.blocked)||[]).filter(b=>b&&b.uid!==o.author).concat([{uid:o.author,name:String(o.authorName||'Onbekend').slice(0,40)}]);
+    await D.setBlocked(list);toast('Gebruiker geblokkeerd');
+  });
+}
+const TERMS=()=>`<div class="prose">
+<p class="meta">Concepttekst – laat deze controleren voordat de app openbaar wordt.</p>
+<h4>Gebruiksvoorwaarden</h4>
+<p>Laadplekjes is een kaart van laadplekken voor campers, gevuld door gebruikers. Je hebt geen account nodig. Door iets te plaatsen ga je akkoord met deze regels:</p>
+<ul><li>Je plaatst alleen informatie die je zelf hebt gezien en die naar je beste weten klopt.</li>
+<li>Je plaatst alleen foto's die je zelf hebt gemaakt. Geen herkenbare gezichten of kentekens van anderen.</li>
+<li>Geen beledigende, discriminerende, intimiderende, seksuele of misleidende inhoud, en geen reclame of spam.</li>
+<li>Wat je plaatst is openbaar zichtbaar met de naam die je eventueel kiest (anders 'Camperaar'). Je geeft Laadplekjes toestemming om het in de app te tonen.</li>
+<li>Beheerders mogen inhoud verwijderen en accounts blokkeren die zich niet aan deze regels houden. Meldingen worden zo snel mogelijk bekeken.</li>
+<li>Informatie over laadpunten (prijzen, vermogen, bereikbaarheid) kan verouderd zijn. Controleer ter plaatse; gebruik is op eigen risico.</li></ul>
+<h4>Privacy</h4>
+<ul><li>Je gebruikt de app zonder account. De app maakt daarvoor een anonieme gebruikerscode aan op je telefoon (via Google Firebase Authentication). Daaraan koppelen we je gekozen naam en wat je plaatst (plekken, reviews, foto's) met datum.</li>
+<li>We vragen geen e-mailadres, telefoonnummer of andere contactgegevens. Verwijder je de app, dan kun je je eerdere bijdragen niet meer zelf wissen; mail ons dan.</li>
+<li>Je locatie wordt alleen op je telefoon gebruikt om je positie op de kaart en afstanden te tonen, en wordt niet opgeslagen tenzij je die als laadplek plaatst.</li>
+<li>Gegevens worden opgeslagen bij Google Firebase. We verkopen of delen je gegevens niet met anderen.</li>
+<li>Een fooi geven is vrijwillig en geeft geen extra functies. De betaling loopt via Google Play; wij krijgen geen betaalgegevens te zien.</li>
+<li>Je kunt je gegevens en alles wat je plaatste op elk moment wissen via Profiel &gt; Mijn gegevens wissen, of per e-mail aan ${esc(CONTACT_EMAIL)}.</li>
+<li>Meldingen die je doet worden bewaard zolang nodig voor de moderatie.</li></ul></div>`;
+function termsDialog(withAccept){
+  modal(`<h3>Voorwaarden en privacy</h3>${TERMS()}${withAccept?`<p class="err" id="tErr"></p><div class="row"><button class="btn ghost" data-close>Later</button><button class="btn acc" id="tOk">Ik ga akkoord</button></div>`:`<div class="row"><button class="btn" data-close>Sluiten</button></div>`}`);
+  if(withAccept)$('#tOk').onclick=async()=>{try{await D.acceptTerms();closeModal();renderAcct();toast('Dank je! Je kunt nu bijdragen.')}catch(err){$('#tErr').textContent=errMsg(err)}};
+}
+function welcomeDialog(then){
+  modal(`<h3>Welkom bij Laadplekjes</h3><p>Je hoeft je niet te registreren. Houd je wel aan de <button type="button" class="link" id="wTerms">regels</button>: alleen eigen foto's, kloppende informatie, geen beledigingen of reclame.</p>
+  <div id="wText" hidden style="max-height:40vh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:0 12px;margin-bottom:12px"></div>
+  <p class="err" id="wErr"></p><div class="row"><button type="button" class="btn ghost" data-close>Annuleer</button><button class="btn acc" id="wOk">Akkoord, ga verder</button></div>`);
+  $('#wTerms').onclick=()=>{const t=$('#wText');t.innerHTML=TERMS();t.hidden=!t.hidden};
+  $('#wOk').onclick=async()=>{const b=$('#wOk');b.disabled=true;
+    try{await D.acceptTerms('');closeModal();renderAcct();if(then)then()}catch(err){$('#wErr').textContent=errMsg(err);b.disabled=false}};
+}
+function needPost(then){
+  if(D.mode==='local')return true;
+  if(!user){toast(anonErr?errMsg({code:anonErr}):'Even geduld, verbinding maken…');return false}
+  if(!canPost()){welcomeDialog(then);return false}
+  return true;
+}
+
+/* =======================================================================
+   TOEVOEGEN + FOTO'S
+   ======================================================================= */
+function gateAdd(){
+  const g=$('#addGate');
+  g.innerHTML=D.mode==='cloud'&&!user&&anonErr?`<div class="banner">Geen verbinding met de gedeelde kaart: ${esc(errMsg({code:anonErr}))}</div>`:'';
+}
+$('#addGate').addEventListener('click',e=>{if(e.target.closest('[data-go]'))go('acct');if(e.target.id==='gTerms')termsDialog(true)});
+function shrink(file,max,q){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',q))};img.onerror=rej;img.src=u})}
+function thumbOf(dataUrl){return new Promise(res=>{const img=new Image();img.onload=()=>{const k=Math.min(1,200/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.7))};img.onerror=()=>res('');img.src=dataUrl})}
+async function readFiles(files,max){const out=[];for(const f of [...files].slice(0,max)){if(!/^image\//.test(f.type))continue;try{out.push(await shrink(f,1000,.68))}catch(e){}}return out}
+function showPrev(){$('#addPrev').innerHTML=addPics.map((u,i)=>`<span><img alt="Gekozen foto ${i+1}" src="${u}"><button type="button" data-rm="${i}" aria-label="Verwijder foto ${i+1}">×</button></span>`).join('')}
+$('#addPrev').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){addPics.splice(+b.dataset.rm,1);showPrev()}});
+document.addEventListener('change',async e=>{
+  const inp=e.target;if(!inp.matches('input[type=file][data-target]')||!inp.files.length)return;
+  if(inp.dataset.target==='add'){
+    const room=5-addPics.length;if(room<=0){$('#addErr').textContent='Maximaal 5 foto\'s per plek bij toevoegen.';inp.value='';return}
+    addPics=addPics.concat(await readFiles(inp.files,room));showPrev();inp.value='';return;
+  }
+  const id=selId;if(!id)return;
+  const pics=await readFiles(inp.files,5);inp.value='';if(!pics.length)return;
+  const up=async()=>{try{await D.addPhotos(id,pics);toast(pics.length===1?'Foto toegevoegd':pics.length+' foto\'s toegevoegd')}catch(x){const er=$('#phErr');if(er)er.textContent=errMsg(x)}};
+  if(needPost(up))up();
+});
+$('#addForm').addEventListener('submit',async e=>{
+  e.preventDefault();const f=e.target,er=$('#addErr');er.textContent='';
+  if(!needPost(()=>f.requestSubmit()))return;
+  const lat=num(f.lat.value),lng=num(f.lng.value),name=f.name.value.trim();
+  const types=[...f.querySelectorAll('[name=types]:checked')].map(i=>i.value);
+  if(!name){er.textContent='Geef de plek een naam.';return}
+  if(lat==null||lng==null||Math.abs(lat)>90||Math.abs(lng)>180){er.textContent='Kies een locatie: via de kaart, je locatie of coördinaten.';return}
+  if(!types.length){er.textContent='Kies minstens één type laadpaal.';return}
+  const kw=num(f.kw.value),price=num(f.price.value);
+  const s={name:name.slice(0,80),place:f.place.value.trim().slice(0,80),lat:+lat.toFixed(5),lng:+lng.toFixed(5),types,kw:kw!=null&&kw>0&&kw<=1000?kw:null,price:price!=null&&price>=0&&price<=5?price:null,
+    scene:[...f.querySelectorAll('[name=scene]:checked')].map(i=>i.value),camper:[...f.querySelectorAll('[name=camper]:checked')].map(i=>i.value),desc:f.desc.value.trim().slice(0,600),thumb:addPics[0]?await thumbOf(addPics[0]):''};
+  if(pendingOcm&&D.mode==='cloud'){s.source='ocm';s.ocmId=pendingOcm.ocmId;s.operator=pendingOcm.operator;s.url=pendingOcm.opUrl}
+  if(pendingOsm&&D.mode==='cloud'){s.source='osm';s.osmRef=pendingOsm.ref;s.operator=pendingOsm.operator;s.url=pendingOsm.web}
+  const btn=f.querySelector('[type=submit]');btn.disabled=true;
+  try{const id=await D.addSpot(s,addPics.slice());addPics=[];showPrev();f.reset();if(pendingOcm){ocmPois=ocmPois.filter(x=>x.ocmId!==pendingOcm.ocmId);drawOcm()}const wasOsm=!!pendingOsm;clearOcmForm();if(wasOsm)setTimeout(drawSug,800);toast('Laadplek toegevoegd!');go('map');setTimeout(()=>{const sp=spots.find(x=>x.id===id);if(map&&sp)map.setView([sp.lat,sp.lng],12);openSpot(id)},400)}
+  catch(err){er.textContent=errMsg(err)}finally{btn.disabled=false}
+});
+$('#pickBtn').addEventListener('click',()=>{if(!map){toast('Kaart niet beschikbaar: vul coördinaten in.');return}go('map');$('#v-map').classList.add('picking')});
+$('#pickNo').addEventListener('click',()=>{$('#v-map').classList.remove('picking');go('add')});
+$('#pickOk').addEventListener('click',()=>{const c=map.getCenter(),f=$('#addForm');f.lat.value=c.lat.toFixed(5);f.lng.value=c.lng.toFixed(5);$('#v-map').classList.remove('picking');go('add');toast('Locatie gekozen')});
+$('#hereBtn').addEventListener('click',()=>locate(p=>{const f=$('#addForm');f.lat.value=p[0].toFixed(5);f.lng.value=p[1].toFixed(5)}));
+/* ---- Open Charge Map: echte publieke laadpalen ophalen (alleen beheerder) ---- */
+let ocmLayer=null,ocmPois=[],pendingOcm=null;
+const OCM_URL='https://api.openchargemap.io/v3/poi/';
+function httpGet(url){return new Promise((res,rej)=>{
+  // In de Android-app via de app zelf (geen browserbeperkingen); in een browser gewoon fetch.
+  if(window.LPNative&&typeof LPNative.get==='function'){
+    const id='n'+Date.now().toString(36)+Math.random().toString(36).slice(2);
+    const cbs=window.__lpCbs=window.__lpCbs||{};cbs[id]={res,rej};
+    if(!window.__lpNative)window.__lpNative=(i,code,body)=>{const c=(window.__lpCbs||{})[i];if(!c)return;delete window.__lpCbs[i];c.res({status:code,text:String(body||'')})};
+    setTimeout(()=>{if(cbs[id]){delete cbs[id];rej(new Error('timeout'))}},40000);
+    try{LPNative.get(url,id)}catch(e){delete cbs[id];rej(e)}
+  }else fetch(url).then(r=>r.text().then(t=>res({status:r.status,text:t})),rej);
+})}
+function ocmTypes(conns){
+  const out=new Set();
+  for(const c of conns||[]){
+    const t=String((c.ConnectionType&&(c.ConnectionType.FormalName+' '+c.ConnectionType.Title))||'').toLowerCase();
+    if(/ccs|combo/.test(t))out.add('CCS (DC snel)');
+    else if(/chademo/.test(t))out.add('CHAdeMO');
+    else if(/type 2|mennekes|iec 62196-2/.test(t))out.add('Type 2 (AC)');
+    else if(/blue|commando|60309/.test(t))out.add('CEE blauw (camper)');
+    else if(/schuko|cee 7\/4|type f/.test(t))out.add('Schuko');
+  }
+  return [...out];
+}
+function ocmParse(p){
+  const a=p.AddressInfo||{},lat=+a.Latitude,lng=+a.Longitude;
+  if(!isFinite(lat)||!isFinite(lng))return null;
+  const kws=(p.Connections||[]).map(c=>+c.PowerKW).filter(x=>isFinite(x)&&x>0);
+  const op=p.OperatorInfo||{},st=p.StatusType||{},dp=p.DataProvider||{};
+  const town=[a.Town,a.StateOrProvince].filter(Boolean).join(', ');
+  return {ocmId:+p.ID,name:String(a.Title||'Laadpunt').slice(0,80),addr:[a.AddressLine1,a.Postcode,a.Town].filter(Boolean).join(', '),place:town.slice(0,80),country:(a.Country&&a.Country.ISOCode)||'',
+    lat:+lat.toFixed(5),lng:+lng.toFixed(5),types:ocmTypes(p.Connections),kw:kws.length?Math.max(...kws):null,points:+p.NumberOfPoints||null,
+    cost:String(p.UsageCost||'').slice(0,120),operator:String(op.Title||'').slice(0,80),opUrl:/^https:\/\//.test(op.WebsiteURL||'')?String(op.WebsiteURL).slice(0,300):'',
+    status:({'Operational':'In bedrijf','Unknown':'Onbekend','Partly Operational (Mixed)':'Deels in bedrijf','Temporarily Unavailable':'Tijdelijk buiten gebruik','Planned For Future Date':'Gepland','Not Operational':'Buiten gebruik'})[st.Title]||String(st.Title||'Onbekend'),down:st.IsOperational===false,provider:String(dp.Title||'Open Charge Map'),license:String(dp.License||'')};
+}
+async function ocmSearch(){
+  const key=ls.get('lp_ocmkey','');
+  if(!key){toast('Vul eerst je Open Charge Map-sleutel in onder Profiel');go('acct');return}
+  if(!map){toast('Kaart niet beschikbaar');return}
+  const c=map.getCenter(),z=map.getZoom(),km=Math.round(Math.min(50,Math.max(2,20000/Math.pow(2,z))));
+  const url=OCM_URL+'?output=json&compact=false&verbose=false&maxresults=150&distanceunit=km&distance='+km+'&latitude='+c.lat.toFixed(5)+'&longitude='+c.lng.toFixed(5)+'&client=laadplekjes&key='+encodeURIComponent(key);
+  const b=$('#ocmBtn');b.disabled=true;const old=b.lastChild.textContent;b.lastChild.textContent='Zoeken…';
+  try{
+    const r=await httpGet(url);
+    if(r.status===401||r.status===403){toast('De Open Charge Map-sleutel klopt niet (controleer hem onder Profiel)');return}
+    if(r.status!==200)throw new Error('status '+r.status);
+    let data;try{data=JSON.parse(r.text)}catch(e){throw new Error('onverwacht antwoord')}
+    const have=new Set(spots.map(s=>+s.ocmId).filter(Boolean));
+    ocmPois=(Array.isArray(data)?data:[]).map(ocmParse).filter(p=>p&&!p.down&&!have.has(p.ocmId));
+    drawOcm();
+    toast(ocmPois.length?ocmPois.length+' publieke laadpalen binnen '+km+' km (grijze spelden)':'Geen nieuwe publieke laadpalen gevonden in dit gebied');
+  }catch(e){toast('Open Charge Map niet bereikbaar ('+(e.message||e)+'). Internet?')}
+  finally{b.disabled=false;b.lastChild.textContent=old}
+}
+function drawOcm(){
+  if(!ocmLayer)return;ocmLayer.clearLayers();
+  for(const p of ocmPois)L.marker([p.lat,p.lng],{icon:L.divIcon({html:`<div class="pin ocm"><b></b><i>${p.kw?Math.round(p.kw):'?'}</i></div>`,className:'',iconSize:[38,46],iconAnchor:[19,46]}),title:p.name,zIndexOffset:-100}).on('click',()=>openOcm(p.ocmId)).addTo(ocmLayer);
+}
+function openOcm(oid){
+  const p=ocmPois.find(x=>x.ocmId===oid);if(!p)return;
+  selId=null;$('#sTitle').textContent=p.name;
+  const gm='https://www.google.com/maps/search/?api=1&query='+p.lat.toFixed(5)+','+p.lng.toFixed(5);
+  $('#sBody').innerHTML=`<p class="meta" style="margin:0">Publieke laadpaal · nog niet op Laadplekjes</p>
+   <p style="margin:6px 0">${esc(p.addr||p.place)}</p>
+   <div class="facts"><div class="fact"><b>${p.kw?esc(p.kw)+' kW':'?'}</b><span>max. vermogen</span></div><div class="fact"><b>${p.points?esc(p.points):'?'}</b><span>laadpunten</span></div><div class="fact"><b>${esc(p.status||'?')}</b><span>status</span></div></div>
+   <div class="tags">${p.types.map(t=>`<span class="tag ch">${esc(t)}</span>`).join('')||'<span class="meta small">Stekkertype onbekend</span>'}</div>
+   ${p.operator?`<p class="small">Exploitant: ${p.opUrl?`<a href="${esc(p.opUrl)}" target="_blank" rel="noopener">${esc(p.operator)}</a>`:esc(p.operator)}</p>`:''}
+   ${p.cost?`<p class="small">Kosten: ${esc(p.cost)}</p>`:''}
+   <div class="row" style="margin-top:10px"><a class="btn ghost" href="${gm}" target="_blank" rel="noopener">Bekijk omgeving in Google Maps</a><button class="btn acc" data-ocmadd="${esc(p.ocmId)}">Toevoegen als mooie plek</button></div>
+   <p class="srcnote">Bron: <a href="https://openchargemap.org/site/poi/details/${esc(p.ocmId)}" target="_blank" rel="noopener">Open Charge Map</a> (${esc(p.provider)}${p.license?', '+esc(p.license):''})</p>`;
+  $('#sheet').classList.add('on');if(map)map.panTo([p.lat,p.lng]);
+}
+function ocmToForm(oid){
+  const p=ocmPois.find(x=>x.ocmId===oid);if(!p)return;
+  pendingOcm=p;const f=$('#addForm');f.reset();addPics=[];showPrev();
+  f.name.value=p.name;f.place.value=p.place;f.lat.value=p.lat.toFixed(5);f.lng.value=p.lng.toFixed(5);
+  if(p.kw)f.kw.value=p.kw;
+  const pr=/(\d+[.,]\d+)\s*(€|eur)?\s*\/?\s*kwh/i.exec(p.cost)||/€\s*(\d+[.,]\d+)/.exec(p.cost);if(pr){const v=num(pr[1]);if(v!=null&&v<=5)f.price.value=v}
+  f.querySelectorAll('[name=types]').forEach(i=>{i.checked=p.types.includes(i.value)});
+  $('#ocmNote').innerHTML=`<div class="banner" style="margin:0 0 12px">Overgenomen uit Open Charge Map: naam, locatie, stekkers en vermogen. Vul aan wat deze plek mooi maakt (omgeving, camper, beschrijving, foto's). <button type="button" class="link" id="ocmCancel">Annuleer overnemen</button></div>`;
+  $('#sheet').classList.remove('on');go('add');$('#v-add').scrollTop=0;
+}
+function clearOcmForm(){pendingOcm=null;pendingOsm=null;$('#ocmNote').innerHTML=''}
+$('#ocmBtn').addEventListener('click',ocmSearch);
+$('#airBtn').addEventListener('click',toggleAerial);
+$('#ocmNote').addEventListener('click',e=>{if(e.target.id==='ocmCancel'){clearOcmForm();$('#addForm').reset()}});
+function syncAdminUi(){document.body.classList.toggle('admin-cloud',!!(isAdmin&&D.mode==='cloud'))}
+
+/* ==========================================================================
+   VERKENNER: kansrijke mooie laadplekken zoeken (alleen beheerder)
+   Bronnen: OpenStreetMap via Overpass (laadpalen + omgeving), Open-Meteo (hoogte).
+   ========================================================================== */
+const SCOUT_REGIONS=[['NL-GR','Groningen'],['NL-FR','Fryslân'],['NL-DR','Drenthe'],['NL-OV','Overijssel'],['NL-FL','Flevoland'],['NL-GE','Gelderland'],['NL-UT','Utrecht'],['NL-NH','Noord-Holland'],['NL-ZH','Zuid-Holland'],['NL-ZE','Zeeland'],['NL-NB','Noord-Brabant'],['NL-LI','Limburg (NL)'],
+  ['BE-VWV','West-Vlaanderen'],['BE-VOV','Oost-Vlaanderen'],['BE-VAN','Antwerpen'],['BE-VLI','Limburg (BE)'],['BE-VBR','Vlaams-Brabant'],['BE-BRU','Brussel'],['BE-WBR','Waals-Brabant'],['BE-WHT','Henegouwen'],['BE-WNA','Namen'],['BE-WLG','Luik'],['BE-WLX','Luxemburg (BE)'],['LU','Luxemburg']];
+// Openbare Overpass-servers (bron: wiki.openstreetmap.org/wiki/Overpass_API). Bij drukte wisselt de app.
+const OVERPASS=['https://overpass.private.coffee/api/interpreter','https://overpass-api.de/api/interpreter','https://ovp.dresel.systems/api/interpreter'];
+let opIdx=0;
+const SCOUT_PER_REGION=15,SCOUT_TOP=100;
+let scoutBusy=false,scoutStop=false,sugLayer=null,showSug=false;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const SCOUT_V=2;
+const scoutGet=()=>{const st=ls.get('lp_scout',null);const fresh={v:SCOUT_V,regions:{},rejected:[],top:[],picked:SCOUT_REGIONS.map(r=>r[0])};
+  if(!st)return fresh;
+  if(st.v!==SCOUT_V){fresh.rejected=st.rejected||[];fresh.picked=st.picked||fresh.picked;fresh.renewed=true;return fresh}
+  return st};
+const scoutSave=st=>{st.v=SCOUT_V;st.updated=Date.now();if(!ls.set('lp_scout',st))scoutLog('Let op: resultaten konden niet worden bewaard (opslag vol?).')};
+let scoutMsg='';function scoutLog(t){scoutMsg=t;const el=$('#scoutLog');if(el){el.textContent=t}}
+function keepAwake(on){try{if(window.LPNative&&LPNative.keepAwake)LPNative.keepAwake(!!on)}catch(e){}}
+
+/* Netwerk: eerst gewoon ophalen, bij blokkade via de Android-app */
+async function getText(url){
+  try{const r=await fetch(url);return {status:r.status,text:await r.text()}}
+  catch(e){if(window.LPNative&&typeof LPNative.get==='function')return httpGet(url);throw e}
+}
+/* Wachten dat je met Stop kunt onderbreken, met aftellen in beeld */
+async function waitStop(ms,label){
+  const end=Date.now()+ms;
+  while(Date.now()<end){if(scoutStop)throw new Error('gestopt');scoutLog(label+' – opnieuw over '+Math.ceil((end-Date.now())/1000)+' s');await sleep(1000)}
+}
+const BUSY=new Set([429,500,502,503,504]);
+async function overpass(q,label){
+  let last='';
+  for(let i=0;i<6;i++){
+    if(scoutStop)throw new Error('gestopt');
+    const ep=OVERPASS[opIdx%OVERPASS.length],host=ep.split('/')[2];
+    try{
+      const r=await getText(ep+'?data='+encodeURIComponent(q));
+      if(r.status===200){try{return JSON.parse(r.text)}catch(e){last='onleesbaar antwoord van '+host}}
+      else if(BUSY.has(r.status)||r.status===0){last='server druk ('+r.status+', '+host+')'}
+      else{last='fout '+r.status+' ('+host+'): '+String(r.text||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').slice(0,220);
+        if(r.status===400)break}   // fout in de zoekvraag zelf: opnieuw proberen heeft geen zin
+    }catch(e){if(e.message==='gestopt')throw e;last=(e.message||String(e))+' ('+host+')'}
+    opIdx++;   // volgende keer een andere server
+    if(i<5)await waitStop(30000*(i+1),label+': '+host+' is druk of niet bereikbaar, ik wissel van server');
+  }
+  throw new Error(last||'geen antwoord');
+}
+function areaSel(code){return code==='LU'?'area["ISO3166-1"="LU"]["admin_level"="2"]':'area["ISO3166-2"="'+code+'"]'}
+
+/* Stap A: publieke laadpalen buiten steden/dorpen + gebouwen binnen 60 m */
+function qStepA(code){return `[out:json][timeout:600];
+${areaSel(code)}->.a;
+nwr["amenity"="charging_station"](area.a)->.all;
+nwr.all["access"~"^(private|customers|no|permit|delivery|employees|residents)$"]->.priv;
+node["place"~"^(city|town)$"](area.a)->.towns;
+node["place"~"^(village|suburb|quarter|neighbourhood)$"](area.a)->.vill;
+nwr.all(around.towns:2500)->.u1;
+nwr.all(around.vill:600)->.u2;
+(.all; - .priv;)->.p1;
+(.p1; - .u1;)->.p2;
+(.p2; - .u2;)->.cs;
+foreach.cs->.c{
+  .c out center;
+  way(around.c:60)["building"];
+  make b60 n=count(ways);
+  out;
+}`}
+/* Stap B: omgeving van de overgebleven laadpalen */
+function qStepB(refs){
+  const n=refs.filter(r=>r.startsWith('node/')).map(r=>r.slice(5)),w=refs.filter(r=>r.startsWith('way/')).map(r=>r.slice(4));
+  const sel=(n.length?'node(id:'+n.join(',')+');':'')+(w.length?'way(id:'+w.join(',')+');':'');
+  return `[out:json][timeout:600];
+(${sel})->.cs;
+foreach.cs->.c{
+  .c out ids;
+  way(around.c:250)["building"]; make b250 n=count(ways); out;
+  nwr(around.c:250)["natural"~"^(water|wetland|beach|coastline|bay|sand|shingle)$"]; make wat n=count(nwr); out;
+  nwr(around.c:600)["natural"~"^(water|coastline|beach|bay)$"]; make wat2 n=count(nwr); out;
+  way(around.c:250)["waterway"~"^(river|canal)$"]; make riv n=count(ways); out;
+  nwr(around.c:250)["landuse"="forest"]; make fst n=count(nwr); out;
+  nwr(around.c:250)["natural"~"^(wood|heath|scrub|grassland|dune|moor)$"]; make nat n=count(nwr); out;
+  nwr(around.c:1000)["tourism"="viewpoint"]; make vw n=count(nwr); out;
+  nwr(around.c:1500)["natural"~"^(peak|cliff|ridge|dune)$"]; make pk n=count(nwr); out;
+  way(around.c:250)["highway"~"^(motorway|motorway_link|trunk|trunk_link)$"]; make hw n=count(ways); out;
+  nwr(around.c:250)["landuse"~"^(industrial|commercial|retail|railway|quarry|landfill)$"]; make ind n=count(nwr); out;
+  nwr(around.c:150)["amenity"="fuel"]; make fuel n=count(nwr); out;
+  nwr(around.c:150)["highway"~"^(services|rest_area)$"]; make svc n=count(nwr); out;
+  nwr(around.c:400)["amenity"~"^(restaurant|cafe|pub|biergarten|ice_cream)$"]; make hor n=count(nwr); out;
+  nwr(around.c:600)["tourism"~"^(camp_site|caravan_site)$"]; make camp n=count(nwr); out;
+  nwr(around.c:70)["amenity"="parking"]; out tags bb;
+  nwr(around.c:150)["shop"~"^(supermarket|mall|department_store|doityourself|hardware|furniture|car|garden_centre|wholesale|trade)$"]; make shp n=count(nwr); out;
+  nwr(around.c:150)["leisure"~"^(sports_centre|stadium|sports_hall)$"]; make spt n=count(nwr); out;
+  nwr(around.c:150)["amenity"~"^(hospital|school|college|university|townhall)$"]; make inst n=count(nwr); out;
+  node(around.c:150)["amenity"="bench"]; make bnk n=count(nodes); out;
+  nwr(around.c:250)["tourism"="picnic_site"]; make pic n=count(nwr); out;
+  node(around.c:250)["leisure"="picnic_table"]; make pic2 n=count(nodes); out;
+  nwr(around.c:100)["natural"~"^(water|coastline|beach|bay)$"]; make watc n=count(nwr); out;
+  nwr(around.c:600)["historic"~"^(castle|ruins|fort|windmill|watermill|monument)$"]; make his n=count(nwr); out;
+  nwr(around.c:600)["man_made"~"^(lighthouse|windmill|watermill)$"]; make his2 n=count(nwr); out;
+  node(around.c:250)["information"~"^(board|guidepost|map)$"]; make inf n=count(nodes); out;
+  node(around.c:2500)["place"~"^(town|village|hamlet)$"]["name"]; out;
+  (.c; node(w.c);)->.cc;
+  node.cc->.pn;
+  .pn is_in->.ai;
+  area.ai[~"^(landuse|leisure|boundary|natural)$"~"^(residential|industrial|commercial|retail|nature_reserve|protected_area|national_park|forest|wood|heath|water|beach|dune|moor|wetland)$"];
+  out tags;
+}`}
+
+function stationFromTags(el){
+  const t=el.tags||{},lat=el.lat!=null?el.lat:el.center&&el.center.lat,lng=el.lon!=null?el.lon:el.center&&el.center.lon;
+  if(!isFinite(lat)||!isFinite(lng))return null;
+  const has=k=>t[k]&&t[k]!=='no'&&t[k]!=='0';
+  const types=[];
+  if(has('socket:type2')||has('socket:type2_cable'))types.push('Type 2 (AC)');
+  if(has('socket:type2_combo'))types.push('CCS (DC snel)');
+  if(has('socket:chademo'))types.push('CHAdeMO');
+  if(has('socket:cee_blue'))types.push('CEE blauw (camper)');
+  if(has('socket:schuko'))types.push('Schuko');
+  let kw=null;
+  for(const [k,v] of Object.entries(t)){if(!/output|maxpower|power/.test(k))continue;const m=/(\d+(?:[.,]\d+)?)\s*kw/i.exec(String(v));if(m){const x=num(m[1]);if(x&&x<=1000&&(kw==null||x>kw))kw=x}}
+  const web=[t.website,t['contact:website'],t.url].find(u=>/^https:\/\//.test(u||''))||'';
+  return {ref:el.type+'/'+el.id,lat:+(+lat).toFixed(5),lng:+(+lng).toFixed(5),name:String(t.name||'').slice(0,80),operator:String(t.operator||t.brand||t.network||'').slice(0,80),
+    web:web.slice(0,300),types,kw,dc:types.includes('CCS (DC snel)')||types.includes('CHAdeMO'),cap:+t.capacity||null,city:String(t['addr:city']||'').slice(0,60)};
+}
+function parseStepA(json){
+  const out=[];let cur=null;
+  for(const el of (json&&json.elements)||[]){
+    if((el.type==='node'||el.type==='way'||el.type==='relation')&&el.tags&&el.tags.amenity==='charging_station'){cur=stationFromTags(el);if(cur)out.push(cur)}
+    else if(el.type==='b60'&&cur){cur.b60=+((el.tags||{}).n)||0}
+  }
+  return out;
+}
+function parseStepB(json,byRef){
+  const keys=['b250','wat','wat2','riv','fst','nat','vw','pk','hw','ind','fuel','svc','hor','camp','shp','spt','inst','bnk','pic','pic2','watc','his','his2','inf'];
+  let cur=null;
+  for(const el of (json&&json.elements)||[]){
+    const ref=el.type+'/'+el.id;
+    if(!el.tags&&byRef[ref]){cur=byRef[ref];cur.areas=[];cur.places=[];cur.pkArea=0;cur.pkCap=0;cur.pkGarage=false;cur.pkPR=false;cur.got=true;continue}
+    if(!cur)continue;
+    if(keys.includes(el.type)){cur[el.type]=+((el.tags||{}).n)||0}
+    else if(el.type==='area'){cur.areas.push(el.tags||{})}
+    else if(el.tags&&el.tags.amenity==='parking'){
+      const t=el.tags,b=el.bounds;
+      if(b){const la=(b.minlat+b.maxlat)/2,a=Math.abs(b.maxlat-b.minlat)*111320*Math.abs(b.maxlon-b.minlon)*111320*Math.cos(la*Math.PI/180);if(a>cur.pkArea)cur.pkArea=Math.round(a)}
+      const cap=parseInt(t.capacity,10);if(cap>cur.pkCap)cur.pkCap=cap;
+      if(/^(multi-storey|underground|rooftop)$/.test(t.parking||''))cur.pkGarage=true;
+      if(t.park_ride&&t.park_ride!=='no')cur.pkPR=true;
+    }
+    else if(el.type==='node'&&el.tags&&el.tags.place){cur.places.push({name:el.tags.name,lat:el.lat,lng:el.lon,place:el.tags.place})}
+  }
+}
+function scoutScore(c){
+  const A=c.areas||[],tag=(k,re)=>A.some(t=>re.test(t[k]||''));
+  const inRes=tag('landuse',/^residential$/),inInd=tag('landuse',/^(industrial|commercial|retail)$/);
+  const inReserve=tag('leisure',/^nature_reserve$/)||tag('boundary',/^(protected_area|national_park)$/);
+  const inGreen=tag('landuse',/^forest$/)||tag('natural',/^(wood|heath|dune|moor|wetland|beach)$/);
+  const why=[];let nature=0,quiet=0,view=0,camper=0,minus=0;
+  if(inReserve){nature+=15;why.push('in natuurgebied')}
+  if(inGreen){nature+=12;why.push('in bos, heide of duinen')}else if((c.fst||0)+(c.nat||0)>0){nature+=Math.min(10,((c.fst||0)+(c.nat||0))*3);why.push('bos of heide dichtbij')}
+  if(c.watc){nature+=16;why.push('aan het water (binnen 100 m)')}
+  else if((c.wat||0)+(c.riv||0)>0){nature+=Math.min(12,((c.wat||0)+(c.riv||0))*4);why.push('water binnen 250 m')}else if(c.wat2){nature+=5;why.push('water binnen 600 m')}
+  nature=Math.min(40,nature);
+  const b60=c.b60||0,b250=c.b250==null?99:c.b250;
+  quiet+=b60===0?14:b60<=2?9:b60<=4?4:0;
+  quiet+=b250<=3?12:b250<=10?7:b250<=25?3:0;
+  if(b60===0&&b250<=10)why.push('weinig gebouwen');
+  if(inRes){minus+=8}else quiet+=4;
+  quiet=Math.min(30,quiet);
+  if(c.vw){view+=7;why.push('uitzichtpunt in de buurt')}
+  if(c.pk)view+=3;
+  if(c.relief!=null){if(c.relief>=60){view+=6;why.push(Math.round(c.relief)+' m hoogteverschil')}else if(c.relief>=25){view+=3;why.push(Math.round(c.relief)+' m hoogteverschil')}
+    if(c.prom>=8){view+=3;why.push('ligt hoger dan de omgeving')}}
+  view=Math.min(15,view);
+  let mood=0;
+  if(c.bnk){mood+=Math.min(5,c.bnk*2);why.push(c.bnk===1?'bankje in de buurt':c.bnk+' bankjes in de buurt')}
+  if((c.pic||0)+(c.pic2||0)){mood+=4;why.push('picknickplek')}
+  if((c.his||0)+(c.his2||0)){mood+=4;why.push('molen, kasteel of vuurtoren in de buurt')}
+  if(c.inf){mood+=2;why.push('wandel- of informatiebord')}
+  if(c.pkArea&&c.pkArea<1200&&!c.pkGarage&&(c.pkCap||0)<40){mood+=3;why.push('kleine parkeerplaats')}
+  mood=Math.min(15,mood);
+  if(c.dc)camper+=4;else if(c.kw>=11)camper+=2;
+  if(c.camp){camper+=4;why.push('camping of camperplaats dichtbij')}
+  if(c.hor){camper+=2;why.push('horeca op loopafstand')}
+  camper=Math.min(10,camper);
+  if(c.hw){minus+=15;why.push('let op: snelweg dichtbij')}
+  if(c.ind||inInd){minus+=15;why.push('let op: bedrijventerrein dichtbij')}
+  if(c.fuel||c.svc){minus+=10;why.push('let op: tankstation/verzorgingsplaats')}
+  if(c.pkGarage){minus+=20;why.push('let op: parkeergarage')}
+  else if((c.pkArea||0)>8000||(c.pkCap||0)>=200){minus+=18;why.push('let op: groot parkeerterrein')}
+  else if((c.pkArea||0)>3000||(c.pkCap||0)>=80){minus+=10;why.push('let op: vrij grote parkeerplaats')}
+  if(c.pkPR){minus+=10;why.push('let op: P+R')}
+  if(c.shp){minus+=12;why.push('let op: bij supermarkt of winkel')}
+  if(c.spt){minus+=6;why.push('let op: bij sportcomplex')}
+  if(c.inst){minus+=6;why.push('let op: bij school, ziekenhuis of gemeentehuis')}
+  c.parts={nature,quiet,view,mood,camper,minus};c.why=why;
+  c.score=Math.max(0,Math.min(100,Math.round(nature+quiet+view+mood+camper-minus)));
+  c.flags={inReserve,inGreen,water:!!((c.wat||0)+(c.riv||0)+(c.wat2||0)+(c.watc||0)),forest:inGreen||!!((c.fst||0)+(c.nat||0)),hills:(c.relief||0)>=60};
+  return c;
+}
+function nearestPlace(c){
+  let best=null,bd=1e9;for(const p of c.places||[]){if(!p.name)continue;const d=dist2(c.lat,c.lng,p.lat,p.lng);if(d<bd){bd=d;best=p}}
+  return best?best.name:'';
+}
+function dist2(a,b,c,d){const r=Math.PI/180,x=(d-b)*r*Math.cos((a+c)/2*r),y=(c-a)*r;return Math.sqrt(x*x+y*y)*6371}
+
+async function scoutRegion(code,label,st){
+  const reg=st.regions[code]={status:'bezig',cands:[],n:0};
+  scoutLog(label+': laadpalen buiten de bebouwde kom zoeken…');
+  const a=parseStepA(await overpass(qStepA(code),label));
+  reg.n=a.length;
+  const keep=a.filter(s=>s.b60<=6);
+  scoutLog(label+': '+a.length+' publieke laadpalen buiten de kom, '+keep.length+' rustig gelegen. Omgeving bekijken…');
+  const byRef={};keep.forEach(s=>byRef[s.ref]=s);
+  for(let i=0;i<keep.length;i+=40){
+    if(scoutStop)throw new Error('gestopt');
+    const part=keep.slice(i,i+40);
+    scoutLog(label+': omgeving '+Math.min(i+40,keep.length)+' van '+keep.length+'…');
+    parseStepB(await overpass(qStepB(part.map(s=>s.ref)),label),byRef);
+    await sleep(4000);
+  }
+  const cands=keep.filter(s=>s.got).map(s=>{s.place=s.city||nearestPlace(s);s.region=code;delete s.places;return scoutScore(s)}).filter(s=>s.score>=35).sort((x,y)=>y.score-x.score).slice(0,60);
+  reg.cands=cands;reg.status='klaar';reg.when=Date.now();
+  return cands.length;
+}
+async function addElevation(list){
+  const pts=[];
+  for(const c of list){const dl=0.0045,dg=0.0045/Math.cos(c.lat*Math.PI/180);pts.push([c.lat,c.lng],[c.lat+dl,c.lng],[c.lat-dl,c.lng],[c.lat,c.lng+dg],[c.lat,c.lng-dg])}
+  const el=[];
+  for(let i=0;i<pts.length;i+=100){
+    const ch=pts.slice(i,i+100);
+    const url='https://api.open-meteo.com/v1/elevation?latitude='+ch.map(p=>p[0].toFixed(5)).join(',')+'&longitude='+ch.map(p=>p[1].toFixed(5)).join(',');
+    let ok=false;
+    for(let k=0;k<3&&!ok;k++){try{const r=await getText(url);if(r.status===200){const j=JSON.parse(r.text);if(Array.isArray(j.elevation)){el.push(...j.elevation);ok=true}}else await sleep(5000)}catch(e){await sleep(3000)}}
+    if(!ok)for(let k=0;k<ch.length;k++)el.push(null);
+    await sleep(400);
+  }
+  list.forEach((c,i)=>{const e=el.slice(i*5,i*5+5);if(e.some(x=>x==null))return;const ring=e.slice(1);c.elev=Math.round(e[0]);c.relief=Math.max(...e)-Math.min(...e);c.prom=e[0]-ring.reduce((a,b)=>a+b,0)/4});
+}
+async function scoutFinish(st){
+  const rej=new Set(st.rejected||[]);
+  const near=c=>spots.some(s=>dist2(s.lat,s.lng,c.lat,c.lng)<0.1);
+  let all=[];for(const [code,r] of Object.entries(st.regions))if(r.status==='klaar')all.push(...r.cands);
+  all=all.filter(c=>!rej.has(c.ref)&&!near(c)).sort((a,b)=>b.score-a.score).slice(0,260);
+  scoutLog('Hoogteverschillen opzoeken voor '+all.length+' kandidaten…');
+  await addElevation(all);
+  all.forEach(scoutScore);all.sort((a,b)=>b.score-a.score);
+  const top=[],per={};
+  for(const c of all){
+    if(top.some(t=>dist2(t.lat,t.lng,c.lat,c.lng)<0.25))continue;
+    if((per[c.region]||0)>=SCOUT_PER_REGION)continue;
+    per[c.region]=(per[c.region]||0)+1;top.push(c);if(top.length>=SCOUT_TOP)break;
+  }
+  top.forEach((c,i)=>c.rank=i+1);
+  st.top=top;scoutSave(st);
+  return top.length;
+}
+async function scoutRun(){
+  if(scoutBusy)return;
+  const st=scoutGet();
+  const todo=SCOUT_REGIONS.filter(r=>st.picked.includes(r[0])&&!(st.regions[r[0]]&&st.regions[r[0]].status==='klaar'));
+  scoutBusy=true;scoutStop=false;keepAwake(true);renderAcct();
+  try{
+    for(const [code,label] of todo){
+      try{const n=await scoutRegion(code,label,st);scoutSave(st);scoutLog(label+': '+n+' kandidaten.')}
+      catch(e){if(scoutStop||e.message==='gestopt')throw e;st.regions[code]={status:'fout',err:String(e.message||e).slice(0,240),cands:[]};scoutSave(st);scoutLog(label+': mislukt – '+e.message)}
+      renderAcct();await sleep(6000);
+    }
+    const again=todo.filter(([c])=>st.regions[c]&&st.regions[c].status==='fout'&&!/^fout 400/.test(st.regions[c].err||''));
+    if(again.length){
+      await waitStop(120000,again.length+' gebied(en) mislukt door drukte; ik probeer ze nog één keer');
+      for(const [code,label] of again){
+        try{const n=await scoutRegion(code,label,st);scoutSave(st);scoutLog(label+': '+n+' kandidaten.')}
+        catch(e){if(scoutStop||e.message==='gestopt')throw e;st.regions[code]={status:'fout',err:String(e.message||e).slice(0,240),cands:[]};scoutSave(st)}
+        renderAcct();await sleep(6000);
+      }
+    }
+    const n=await scoutFinish(st);
+    showSug=true;drawSug();renderAcct();
+    scoutLog('Klaar: top '+n+' staat op de kaart (paarse spelden).');toast('Verkenning klaar: '+n+' kansrijke plekken');
+  }catch(e){scoutLog(scoutStop?'Gestopt. Tik op Doorgaan om verder te gaan (al verkende gebieden worden overgeslagen).':'Gestopt door een fout: '+(e.message||e));}
+  finally{scoutBusy=false;keepAwake(false);renderAcct()}
+}
+function drawSug(){
+  if(!sugLayer&&map)sugLayer=L.layerGroup().addTo(map);
+  if(!sugLayer)return;sugLayer.clearLayers();
+  if(!showSug)return;
+  const rej=new Set(scoutGet().rejected||[]);
+  for(const c of scoutGet().top||[]){
+    if(rej.has(c.ref)||spots.some(s=>s.osmRef===c.ref))continue;
+    L.marker([c.lat,c.lng],{icon:L.divIcon({html:`<div class="pin sug"><b></b><i>${c.rank}</i></div>`,className:'',iconSize:[38,46],iconAnchor:[19,46]}),title:'#'+c.rank,zIndexOffset:-50}).on('click',()=>openSug(c.ref)).addTo(sugLayer);
+  }
+}
+function sugTitle(c){const bits=[];if(c.flags&&c.flags.inReserve)bits.push('natuurgebied');else if(c.flags&&c.flags.forest)bits.push('bos');if(c.flags&&c.flags.water)bits.push('water');
+  return (c.name||('Laadpaal'+(c.operator?' '+c.operator:'')))+(c.place?' – '+c.place:'')}
+let curSug=null;
+function openSugList(){const st=scoutGet(),rej=new Set(st.rejected||[]);return (st.top||[]).filter(c=>!rej.has(c.ref)&&!spots.some(s=>s.osmRef===c.ref))}
+function sugStep(d){const l=openSugList();if(!l.length){$('#sheet').classList.remove('on');toast('Alle voorstellen beoordeeld');return}
+  let i=l.findIndex(c=>c.ref===curSug);i=i<0?0:(i+d+l.length)%l.length;openSug(l[i].ref)}
+function openSug(ref){
+  const c=(scoutGet().top||[]).find(x=>x.ref===ref);if(!c)return;curSug=ref;
+  const ol=openSugList(),oi=ol.findIndex(x=>x.ref===ref);
+  if(!$('#v-map').classList.contains('on'))go('map');
+  selId=null;$('#sTitle').textContent='#'+c.rank+' '+sugTitle(c);
+  const gm='https://www.google.com/maps/search/?api=1&query='+c.lat.toFixed(5)+','+c.lng.toFixed(5);
+  const bar=(l,v,m)=>`<div class="sbar"><span>${l}</span><i style="width:${Math.max(0,Math.min(100,v/m*100))}%"></i><b>${v}/${m}</b></div>`;
+  $('#sBody').innerHTML=`<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><button class="mini" data-sugstep="-1" aria-label="Vorig voorstel">‹ Vorige</button><span class="small meta">${oi>=0?(oi+1)+' van '+ol.length+' te beoordelen':''}</span><button class="mini" data-sugstep="1" aria-label="Volgend voorstel">Volgende ›</button></div>
+   <p class="meta" style="margin:0">Voorstel van de verkenner · score <b>${c.score}</b>/100</p>
+   ${aerial(c)}${bar('Natuur',c.parts.nature,40)}${bar('Rust',c.parts.quiet,30)}${bar('Uitzicht',c.parts.view,15)}${bar('Sfeer',c.parts.mood||0,15)}${bar('Camper',c.parts.camper,10)}${c.parts.minus?`<p class="small" style="color:var(--acc)">Minpunten: −${c.parts.minus}</p>`:''}
+   <div class="tags">${c.why.map(w=>`<span class="tag">${esc(w)}</span>`).join('')}</div>
+   <div class="facts"><div class="fact"><b>${c.kw?esc(c.kw)+' kW':'?'}</b><span>vermogen</span></div><div class="fact"><b>${c.pkArea?(c.pkArea>=10000?(c.pkArea/10000).toFixed(1).replace('.',',')+' ha':Math.round(c.pkArea/100)*100+' m²'):'?'}</b><span>parkeerplaats (ca.)</span></div><div class="fact"><b>${c.elev!=null?esc(c.elev)+' m':'?'}</b><span>hoogte</span></div></div>
+   <div class="tags">${c.types.map(t=>`<span class="tag ch">${esc(t)}</span>`).join('')||'<span class="meta small">Stekkertype onbekend</span>'}</div>
+   ${c.operator?`<p class="small">Exploitant: ${c.web?`<a href="${esc(c.web)}" target="_blank" rel="noopener">${esc(c.operator)}</a>`:esc(c.operator)}</p>`:''}
+   <p class="small meta">Controleer zelf of de laadpaal er nog staat en of het er echt mooi is.</p>
+   <div class="row" style="margin-top:6px"><a class="btn ghost" href="${gm}" target="_blank" rel="noopener">Bekijk in Google Maps</a><a class="btn ghost" href="https://www.openstreetmap.org/${esc(c.ref)}" target="_blank" rel="noopener">OpenStreetMap</a></div>
+   <div class="row" style="margin-top:8px"><button class="btn acc" data-sugadd="${esc(c.ref)}">Toevoegen als mooie plek</button><button class="btn ghost" data-sugrej="${esc(c.ref)}">Afwijzen</button></div>
+   <p class="srcnote">Kaartgegevens © OpenStreetMap-bijdragers (ODbL) · hoogte: Open-Meteo / Copernicus DEM${inNL(c)?' · luchtfoto: Beeldmateriaal Nederland / PDOK (CC BY 4.0)':''}</p>`;
+  $('#sheet').classList.add('on');if(map)map.panTo([c.lat,c.lng]);
+}
+let pendingOsm=null;
+/* Luchtfoto Nederland (PDOK, open data) */
+const PDOK=ms=>'https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=Actueel_orthoHR&STYLE=&FORMAT=image/jpeg&TILEMATRIXSET='+ms+'&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}';
+const PDOK_SETS=['EPSG:3857','OGC:1.0:GoogleMapsCompat'];
+const inNL=c=>!!(c&&c.region&&/^NL-/.test(c.region));
+function aerial(c){
+  if(!inNL(c))return '';const lat=c.lat,lng=c.lng;
+  const z=18,n=2**z,xf=(lng+180)/360*n,r=lat*Math.PI/180,yf=(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n;
+  const x0=Math.floor(xf)-1,y0=Math.floor(yf)-1,px=(xf-x0)*256,py=(yf-y0)*256;
+  let imgs='';for(let dy=0;dy<3;dy++)for(let dx=0;dx<3;dx++){const u=PDOK(PDOK_SETS[0]).replace('{z}',z).replace('{y}',y0+dy).replace('{x}',x0+dx);
+    imgs+=`<img alt="" src="${u}" style="left:${dx*256}px;top:${dy*256}px" onerror="if(!this.dataset.alt){this.dataset.alt=1;this.src=this.src.replace('${PDOK_SETS[0]}','${PDOK_SETS[1]}')}else{this.style.visibility='hidden'}">`}
+  return `<div class="aerial" aria-label="Luchtfoto van de omgeving"><div class="aerial-in" style="left:calc(50% - ${px.toFixed(0)}px);top:calc(50% - ${py.toFixed(0)}px)">${imgs}</div><span class="aerial-dot"></span><span class="aerial-cap">Luchtfoto · ca. 200 m breed</span></div>`;
+}
+function sugToForm(ref){
+  const c=(scoutGet().top||[]).find(x=>x.ref===ref);if(!c)return;
+  clearOcmForm();pendingOsm=c;const f=$('#addForm');f.reset();addPics=[];showPrev();
+  f.name.value=(c.name||('Laadpaal '+(c.operator||''))).trim().slice(0,80);f.place.value=c.place||'';
+  f.lat.value=c.lat.toFixed(5);f.lng.value=c.lng.toFixed(5);if(c.kw)f.kw.value=c.kw;
+  f.querySelectorAll('[name=types]').forEach(i=>{i.checked=c.types.includes(i.value)});
+  const sc=new Set();if(c.flags.forest)sc.add('Bos');if(c.wat||c.riv||c.wat2)sc.add('Meer');if(c.vw)sc.add('Uitzicht');if(c.flags.hills)sc.add('Bergen');if(c.parts.quiet>=20)sc.add('Rustig');
+  f.querySelectorAll('[name=scene]').forEach(i=>{i.checked=sc.has(i.value)});
+  f.querySelectorAll('[name=camper]').forEach(i=>{i.checked=(i.value==='Horeca op loopafstand'&&c.hor>0)});
+  f.desc.value=('Gevonden door de verkenner: '+c.why.filter(w=>!/^let op/.test(w)).join(', ')+'.').slice(0,600);
+  $('#ocmNote').innerHTML=`<div class="banner" style="margin:0 0 12px">Voorstel #${esc(c.rank)} van de verkenner. Controleer de omgeving (vink bijv. Zee of Meer goed aan), pas naam en beschrijving aan en voeg foto's toe. <button type="button" class="link" id="ocmCancel">Annuleer</button></div>`;
+  $('#sheet').classList.remove('on');go('add');$('#v-add').scrollTop=0;
+}
+function sugReject(ref){const fromSheet=$('#sheet').classList.contains('on')&&curSug===ref;const before=openSugList(),idx=before.findIndex(c=>c.ref===ref);
+  const st=scoutGet();st.rejected=[...new Set([...(st.rejected||[]),ref])];scoutSave(st);drawSug();renderAcct();toast('Voorstel afgewezen');
+  const after=openSugList();
+  if(fromSheet&&after.length){openSug(after[Math.min(Math.max(idx,0),after.length-1)].ref)}else $('#sheet').classList.remove('on')}
+function scoutCard(){
+  const st=scoutGet(),done=Object.values(st.regions).filter(r=>r.status==='klaar').length,top=(st.top||[]).length;
+  const rej=new Set(st.rejected||[]),open=(st.top||[]).filter(c=>!rej.has(c.ref)&&!spots.some(s=>s.osmRef===c.ref)).length;
+  return `<div class="card"><h3>Kansrijke plekken zoeken</h3>
+   ${st.renewed?'<p class="banner" style="margin:0 0 10px">De beoordeling is strenger gemaakt (grote parkeerterreinen, winkels en garages tellen nu negatief; bankjes, picknickplekken en water vlakbij positief). Verken opnieuw voor de nieuwe top.</p>':''}
+   <p class="small">De verkenner zoekt in OpenStreetMap naar <b>publieke laadpalen buiten de bebouwde kom</b>, ver van gebouwen en dicht bij natuur, water of uitzicht, en weegt hoogteverschil mee. Hij maakt een top ${SCOUT_TOP} (max. ${SCOUT_PER_REGION} per provincie) die jij beoordeelt. Houd de app open; alles duurt al gauw 20–60 minuten. Begin gerust met één provincie.</p>
+   <div class="checks" id="scoutRegs">${SCOUT_REGIONS.map(([c,l])=>{const r=st.regions[c];return `<label><input type="checkbox" value="${c}"${st.picked.includes(c)?' checked':''}${scoutBusy?' disabled':''}>${esc(l)}${r&&r.status==='klaar'?' ✓':r&&r.status==='fout'?' ⚠':''}</label>`}).join('')}</div>
+   <div class="row" style="margin-top:8px"><button class="mini" id="scoutAll">Alles</button><button class="mini" id="scoutNone">Niets</button></div>
+   <p class="small" id="scoutLog" style="min-height:1.4em;margin:10px 0">${scoutBusy?esc(scoutMsg||'Bezig…'):done?done+' van '+SCOUT_REGIONS.length+' gebieden verkend'+(top?' · top '+top+' klaar ('+open+' nog te beoordelen)':''):'Nog niet gestart.'}</p>
+   ${Object.entries(st.regions).filter(([c,r])=>r.status==='fout').map(([c,r])=>`<p class="small" style="color:var(--acc)">⚠ ${esc((SCOUT_REGIONS.find(x=>x[0]===c)||[c,c])[1])}: ${esc(r.err||'')}</p>`).join('')}
+   <div class="row">${scoutBusy?`<button class="btn ghost" id="scoutStopBtn">Stop</button>`:`<button class="btn" id="scoutGo">${done?'Doorgaan / bijwerken':'Start verkenning'}</button>`}
+   ${top&&!scoutBusy?`<button class="btn ghost" id="scoutShow">${showSug?'Verberg':'Toon'} top ${top} op kaart</button><button class="btn ghost" id="scoutList">Lijst</button>`:''}</div>
+   ${(done||top)&&!scoutBusy?`<p><button class="link small" id="scoutReset">Resultaten wissen en opnieuw beginnen</button></p>`:''}
+   <p class="srcnote">Bronnen: © OpenStreetMap-bijdragers (ODbL), Open-Meteo (hoogte).</p></div>`;
+}
+function scoutListDialog(){
+  const st=scoutGet(),rej=new Set(st.rejected||[]);
+  const list=(st.top||[]).filter(c=>!rej.has(c.ref));
+  modal(`<h3>Top ${list.length} kansrijke plekken</h3><div>${list.map(c=>{const done=spots.some(s=>s.osmRef===c.ref);return `<div class="rep"><b>#${c.rank} · ${c.score}</b> ${esc(sugTitle(c))}${done?' <span class="tag">✓ op de kaart</span>':''}<div class="small meta">${esc(c.why.slice(0,4).join(' · '))}</div>
+    ${done?'':`<div class="acts"><button class="mini" data-sugopen="${esc(c.ref)}">Bekijk</button><button class="mini" data-sugadd="${esc(c.ref)}">Toevoegen</button><button class="mini red" data-sugrej="${esc(c.ref)}">Afwijzen</button></div>`}</div>`}).join('')}</div>
+    <div class="row" style="margin-top:10px"><button class="btn" data-close>Sluiten</button></div>`);
+}
+$('#mbox').addEventListener('click',e=>{
+  const np=e.target.closest('[data-ndwpin]');if(np){ndwSetPin(np.dataset.spot,np.dataset.ndwpin);return}
+  const o=e.target.closest('[data-sugopen]');if(o){closeModal();showSug=true;drawSug();go('map');openSug(o.dataset.sugopen);return}
+  const a=e.target.closest('[data-sugadd]');if(a){closeModal();sugToForm(a.dataset.sugadd);return}
+  const r=e.target.closest('[data-sugrej]');if(r){sugReject(r.dataset.sugrej);scoutListDialog();return}
+});
+
+/* ---- eigen locatie: blauwe stip die meebeweegt ---- */
+let watchId=null,meMarker=null,meCircle=null,meAcc=0,locDenied=false,userMoved=false,lastRendered=null,waiting=null;
+function showMe(){
+  $('#locBtn').classList.toggle('on',!!me);
+  if(!me)return;
+  if(map){
+    if(!meMarker){
+      meCircle=L.circle(me,{radius:meAcc,color:'#1a73e8',weight:1,opacity:.5,fillColor:'#1a73e8',fillOpacity:.1,interactive:false}).addTo(map);
+      meMarker=L.marker(me,{icon:L.divIcon({html:'<div class="me-dot"><i></i><b></b></div>',className:'',iconSize:[22,22],iconAnchor:[11,11]}),interactive:false,keyboard:false,zIndexOffset:1000}).addTo(map);
+    }else{meMarker.setLatLng(me);meCircle.setLatLng(me).setRadius(meAcc)}
+  }else drawPins(visible());
+}
+function onPos(p){
+  const first=!me;me=[p.coords.latitude,p.coords.longitude];meAcc=Math.min(p.coords.accuracy||0,2000);locDenied=false;
+  showMe();
+  if(first&&map&&!userMoved&&!selId)map.setView(me,12);
+  if(waiting){const w=waiting;waiting=null;w(me)}
+  // lijst en afstanden alleen bijwerken als je echt verplaatst bent
+  if(!lastRendered||dist({lat:lastRendered[0],lng:lastRendered[1]})>0.3){lastRendered=me.slice();render()}
+}
+function onPosErr(e){
+  if(e&&e.code===1){locDenied=true;if(watchId!=null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null}
+  if(waiting){waiting=null;toast(locDenied?'Locatie staat uit. Geef de app toestemming voor locatie in de instellingen van je telefoon.':'Locatie nog niet gevonden. Probeer het zo opnieuw.')}
+}
+function startWatch(){
+  if(!navigator.geolocation||watchId!=null)return;
+  try{watchId=navigator.geolocation.watchPosition(onPos,onPosErr,{enableHighAccuracy:true,maximumAge:15000,timeout:30000})}catch(e){}
+}
+function locate(cb){
+  if(!navigator.geolocation){toast('Locatie is hier niet beschikbaar');return}
+  if(me){cb&&cb(me);return}
+  waiting=cb||null;toast('Locatie zoeken…');
+  if(locDenied){locDenied=false}
+  if(watchId==null)startWatch();
+}
+$('#locBtn').addEventListener('click',()=>locate(p=>{if(map)map.setView(p,Math.max(map.getZoom(),13))}));
+
+/* =======================================================================
+   ACCOUNT
+   ======================================================================= */
+/* =======================================================================
+   STEUN / FOOI — in de app uit Google Play via Google Play (verplicht),
+   op de laptop/web eventueel via een gewone link (tekstblok support-url).
+   ======================================================================= */
+function nativeCall(fn,args,ms){return new Promise((res,rej)=>{
+  const id='n'+Date.now().toString(36)+Math.random().toString(36).slice(2);
+  const cbs=window.__lpCbs=window.__lpCbs||{};cbs[id]={res,rej};
+  if(!window.__lpNative)window.__lpNative=(i,code,body)=>{const c=(window.__lpCbs||{})[i];if(!c)return;delete window.__lpCbs[i];c.res({status:code,text:String(body||'')})};
+  if(ms)setTimeout(()=>{if(cbs[id]){delete cbs[id];rej(new Error('timeout'))}},ms);
+  try{LPNative[fn](...args,id)}catch(e){delete cbs[id];rej(e)}
+})}
+const HAS_TIP=!!(window.LPNative&&typeof LPNative.tipProducts==='function');
+const TIP_LABEL={fooi_klein:'☕ Een koffie',fooi_middel:'🥐 Koffie met gebak',fooi_groot:'🍽️ Een lunch'};
+const TIP_ORDER=Object.keys(TIP_LABEL);
+let tipState={st:'idle',items:[],busy:''};
+async function tipLoad(){
+  if(!HAS_TIP||tipState.st==='load')return;
+  tipState={st:'load',items:[],busy:''};
+  try{const r=await nativeCall('tipProducts',[],20000);
+    const items=r.status===200?JSON.parse(r.text):null;
+    if(Array.isArray(items)&&items.length){items.sort((a,b)=>TIP_ORDER.indexOf(a.id)-TIP_ORDER.indexOf(b.id));tipState={st:'ok',items,busy:''}}
+    else tipState={st:'err',items:[],busy:''};
+  }catch(e){tipState={st:'err',items:[],busy:''}}
+  if($('#tipCard'))renderAcct();
+}
+async function tipBuy(pid){
+  if(tipState.busy)return;tipState.busy=pid;renderAcct();
+  let res='';
+  try{const r=await nativeCall('tipBuy',[pid]);res=r.status===200?r.text:'err'}catch(e){res='err'}
+  tipState.busy='';
+  if(res==='ok'){ls.set('lp_tips',(+ls.get('lp_tips',0)||0)+1);toast('Dank je wel voor je steun! ♥')}
+  else if(res==='pending')toast('Betaling wordt nog verwerkt door Google Play');
+  else if(res!=='cancel')toast('Fooi geven lukte niet. Probeer het later nog eens.');
+  renderAcct();
+}
+function tipCard(){
+  const thanks=(+ls.get('lp_tips',0)||0)>0?`<p class="small" style="margin:8px 0 0">♥ Je hebt Laadplekjes al gesteund. Dank je wel!</p>`:'';
+  const intro=`<h3>Steun Laadplekjes</h3><p class="small">Laadplekjes is gratis en zonder reclame. Vind je de app handig? Met een kleine fooi help je de kosten voor kaart en database te betalen. Je krijgt er geen extra functies voor; alles blijft voor iedereen gratis.</p>`;
+  if(HAS_TIP){
+    if(tipState.st==='idle')setTimeout(tipLoad,0);
+    let body;
+    if(tipState.st==='ok')body=`<div style="display:grid;gap:8px">${tipState.items.map(it=>`<button class="btn ghost" data-tip="${esc(it.id)}" ${tipState.busy?'disabled':''} style="justify-content:space-between;display:flex;width:100%"><span>${esc(TIP_LABEL[it.id]||it.name||it.id)}</span><b>${tipState.busy===it.id?'…':esc(it.price||'')}</b></button>`).join('')}</div><p class="small meta" style="margin:8px 0 0">Betalen gaat via Google Play.</p>`;
+    else if(tipState.st==='err')body=`<p class="small meta">Fooi geven kan alleen in de versie uit Google Play. <button class="link small" id="tipRetry">Opnieuw proberen</button></p>`;
+    else body=`<p class="small meta">Even laden…</p>`;
+    return `<div class="card" id="tipCard">${intro}${body}${thanks}</div>`;
+  }
+  if(SUPPORT_URL)return `<div class="card" id="tipCard">${intro}<a class="btn ghost" href="${esc(SUPPORT_URL)}" target="_blank" rel="noopener">♥ Steun Laadplekjes</a>${thanks}</div>`;
+  return '';
+}
+function renderAcct(){
+  syncAdminUi();
+  const el=$('#acct');
+  $('#navBadge').innerHTML=isAdmin&&reports.length?`<span class="badge">${reports.length}</span>`:'';
+  if(D.mode==='local'){
+    el.innerHTML=`<div class="card"><h3>Demo-modus</h3><p>De app is nog niet gekoppeld aan een online database. Alles wat je toevoegt blijft op dit toestel.</p>
+    <label>Je naam bij reviews en foto's<input class="inp" id="locName" maxlength="40" value="${esc(ls.get('lp_name',''))}"></label></div>
+    <div class="card"><h3>Koppelen aan Firebase</h3>
+      <p class="small">Versie ${APP_VERSION} · Firebase-gegevens in deze app: <b>${FIREBASE_CONFIG?'gevonden ('+esc(CFG_SRC)+', project '+esc(FIREBASE_CONFIG.projectId||'?')+')':'niet gevonden'}</b></p>
+      <p class="small meta">Plak hier wat Firebase je geeft (het hele codeblok mag, of alleen apiKey en projectId). Dit geldt alleen voor deze telefoon; handig om te testen.</p>
+      <textarea class="inp" id="cfgText" rows="6" style="height:auto;font-size:13px" placeholder='apiKey: "AIza..."
+projectId: "laadplekjes"'></textarea>
+      <p class="err" id="cfgErr"></p>
+      <button class="btn" id="cfgSave">Opslaan en opnieuw starten</button></div>
+    ${tipCard()}
+    <div class="card"><button class="link" id="aTerms">Voorwaarden en privacy</button></div>`;
+    return;
+  }
+  if(!user){
+    el.innerHTML=`<div class="card"><h3>Profiel</h3><p class="meta">${anonErr?esc(errMsg({code:anonErr})):'Verbinding maken…'}</p></div>`;
+    return;
+  }
+  const bl=(profile&&Array.isArray(profile.blocked)?profile.blocked:[]).filter(b=>b&&b.uid);
+  el.innerHTML=`<div class="card"><h3>${profile&&profile.name?'Hallo '+esc(profile.name):'Profiel'}</h3>
+    <p class="meta" style="margin:0 0 10px">${user.anon?'Je gebruikt de app anoniem: geen account, geen e-mail.':'Ingelogd als beheerder ('+esc(user.email||'')+')'}</p>
+    ${canPost()?`<label class="small" for="nmInp">Naam bij je bijdragen (optioneel)</label><form id="nameForm" class="row" novalidate><input class="inp" id="nmInp" name="name" maxlength="40" value="${esc((profile&&profile.name)!=='Camperaar'&&profile&&profile.name||'')}" placeholder="Camperaar" style="flex:1"><button class="btn ghost" type="submit">Opslaan</button></form>`
+      :`<p class="small">Je bijdragen verschijnen als 'Camperaar'. Na je eerste bijdrage kun je hier een eigen naam kiezen.</p>`}</div>
+  ${isAdmin?`<div class="card"><h3>Meldingen ${reports.length?`<span class="badge">${reports.length}</span>`:''}</h3>${reports.length?reports.map(r=>`<div class="rep"><b>${esc(r.reason||'')}</b> · <span class="meta">${esc({spot:'plek',review:'review',photo:'foto'}[r.kind]||r.kind)} · ${fmtDate(r.ts)}</span>
+      <div class="small">Plek: ${esc(r.spotName||r.spot||'')}</div>${r.preview?`<div class="small">“${esc(r.preview)}”</div>`:''}${r.note?`<div class="small meta">Toelichting: ${esc(r.note)}</div>`:''}
+      <div class="acts"><button class="mini" data-rep="open" data-id="${esc(r.id)}">Bekijk plek</button><button class="mini red" data-rep="remove" data-id="${esc(r.id)}">Verwijder inhoud</button><button class="mini" data-rep="close" data-id="${esc(r.id)}">Sluit melding</button></div></div>`).join(''):'<p class="meta">Geen open meldingen.</p>'}
+      </div>
+    <div class="card"><h3>Echte laadpalen toevoegen</h3>
+      <p class="small">Met een gratis sleutel van <a href="https://openchargemap.org" target="_blank" rel="noopener">Open Charge Map</a> zie je op de kaart de knop <b>Laadpalen hier</b>: echte publieke laadpalen in het kaartbeeld als grijze spelden. Tik er een aan en kies <b>Toevoegen als mooie plek</b>.</p>
+      <form id="ocmForm" class="row" novalidate><input class="inp" name="key" value="${esc(ls.get('lp_ocmkey',''))}" placeholder="Open Charge Map API-sleutel" autocomplete="off" style="flex:1"><button class="btn ghost" type="submit">Opslaan</button></form>
+      <p class="small meta">${ls.get('lp_ocmkey','')?'Sleutel opgeslagen op deze telefoon.':'Nog geen sleutel ingevuld.'}</p>
+      ${(n=>n?`<p><button class="btn ghost" id="aSampDel">Verwijder de ${n} bedachte voorbeeldplekken</button></p>`:'')(spots.filter(s=>!s.ocmId&&SAMPLE.some(x=>x.name===s.name)).length)}</div>
+    ${scoutCard()}`:''}
+  <div class="card"><h3>Geblokkeerde gebruikers</h3>${bl.length?bl.map(b=>`<div class="row" style="align-items:center;justify-content:space-between;padding:4px 0"><span>${esc(b.name||'Onbekend')}</span><button class="mini" data-unblock="${esc(b.uid)}">Deblokkeren</button></div>`).join(''):'<p class="meta">Je hebt niemand geblokkeerd.</p>'}</div>
+  ${tipCard()}
+  <div class="card" style="display:grid;gap:10px;justify-items:start"><span class="small meta">Versie ${APP_VERSION} · Firebase-project ${esc(FIREBASE_CONFIG&&FIREBASE_CONFIG.projectId||'')} (${CFG_SRC==='toestel'?'ingesteld op deze telefoon':'uit index.html'})${CFG_SRC==='toestel'?' · <button class="link small" id="cfgClear">koppeling wissen</button>':''}</span><button class="link" id="aTerms">Voorwaarden en privacy</button><span class="small meta">Vragen of een probleem? Mail ${esc(CONTACT_EMAIL)}</span>
+    <button class="mini red" id="aDel">${user.anon?'Mijn gegevens en bijdragen wissen':'Beheeraccount verwijderen'}</button>
+    ${user.anon?`<button class="link small" id="aAdmin">Beheerder? Inloggen</button>`:`<button class="btn ghost" id="aOut">Uitloggen als beheerder</button>`}</div>`;
+}
+$('#acct').addEventListener('click',async e=>{
+  const t=e.target;
+  if(t.id==='aTerms'){termsDialog(false);return}
+  const tb=t.closest('[data-tip]');if(tb){tipBuy(tb.dataset.tip);return}
+  if(t.id==='tipRetry'){tipState={st:'idle',items:[],busy:''};renderAcct();return}
+  if(t.id==='cfgSave'){const txt=$('#cfgText').value,c=parseCfg(txt);
+    if(!c){$('#cfgErr').textContent='Geen apiKey of projectId gevonden in de geplakte tekst.';return}
+    if(!c.apiKey||!c.projectId){$('#cfgErr').textContent=(!c.apiKey?'apiKey':'projectId')+' ontbreekt nog.';return}
+    try{localStorage.setItem('lp_fbcfg',txt)}catch(e){$('#cfgErr').textContent='Opslaan lukte niet.';return}
+    location.reload();return}
+  if(t.id==='cfgClear'){try{localStorage.removeItem('lp_fbcfg')}catch(e){}location.reload();return}
+  if(t.id==='aTermsAcc'){termsDialog(true);return}
+  if(t.id==='aOut'){await D.signOut();toast('Uitgelogd');go('map');return}
+  if(t.id==='aAdmin'){
+    modal(`<h3>Inloggen als beheerder</h3><p class="small meta">Alleen voor beheerders. Gewone gebruikers hebben geen account nodig.</p>
+    <form id="admForm" novalidate><label>E-mailadres<input class="inp" name="email" type="email" autocomplete="email" required></label>
+    <label>Wachtwoord<input class="inp" name="pw" type="password" autocomplete="current-password" required></label><p class="err" id="aErr"></p>
+    <div class="row"><button type="button" class="btn ghost" data-close>Annuleer</button><button class="btn acc" type="submit">Inloggen</button></div>
+    <button type="button" class="link small" id="aReset" style="margin-top:10px">Wachtwoord vergeten?</button></form>`);
+    $('#aReset').onclick=async()=>{const em=$('#admForm').email.value.trim();if(!em){$('#aErr').textContent='Vul eerst je e-mailadres in.';return}try{await D.reset(em);$('#aErr').textContent='';toast('Je ontvangt een e-mail om je wachtwoord te herstellen')}catch(err){$('#aErr').textContent=errMsg(err)}};
+    $('#admForm').onsubmit=async ev=>{ev.preventDefault();const f=ev.target,em=f.email.value.trim(),pw=f.pw.value;
+      if(!em||!pw){$('#aErr').textContent='Vul je e-mailadres en wachtwoord in.';return}
+      const b=f.querySelector('[type=submit]');b.disabled=true;
+      try{await D.signIn(em,pw);closeModal();toast('Ingelogd als beheerder')}catch(err){$('#aErr').textContent=errMsg(err);b.disabled=false}};
+    return;
+  }
+  if(t.id==='scoutGo'){const st=scoutGet();if(!st.picked.length){toast('Kies minstens één gebied');return}scoutRun();return}
+  if(t.id==='scoutStopBtn'){scoutStop=true;scoutLog('Stoppen na de lopende stap…');return}
+  if(t.id==='scoutAll'||t.id==='scoutNone'){const st=scoutGet();st.picked=t.id==='scoutAll'?SCOUT_REGIONS.map(r=>r[0]):[];scoutSave(st);renderAcct();return}
+  if(t.id==='scoutShow'){showSug=!showSug;drawSug();renderAcct();if(showSug){go('map');if(map&&(scoutGet().top||[]).length)map.setView([51.3,5.2],7)}return}
+  if(t.id==='scoutList'){scoutListDialog();return}
+  if(t.id==='scoutReset'){confirmDialog('Resultaten van de verkenner wissen?','Alle gevonden kandidaten en afwijzingen op deze telefoon worden gewist. Plekken die je al hebt toegevoegd blijven staan.','Wissen',async()=>{try{localStorage.removeItem('lp_scout')}catch(e){}showSug=false;drawSug();renderAcct()});return}
+  if(t.id==='aSampDel'){const list=spots.filter(s=>!s.ocmId&&SAMPLE.some(x=>x.name===s.name));
+    confirmDialog('Bedachte voorbeeldplekken verwijderen?',list.length+' plekken met de namen van de demo-voorbeelden worden van de gedeelde kaart gehaald, met hun reviews en foto\'s.','Verwijderen',async()=>{for(const s of list)await D.deleteSpot(s.id);toast('Voorbeeldplekken verwijderd')});return}
+  if(t.id==='aDel'){
+    modal(`<h3>${user.anon?'Gegevens wissen':'Account verwijderen'}</h3><p>Je naam en alles wat je plaatste (plekken, reviews en foto's) worden definitief verwijderd.${user.anon?'':' Vul je wachtwoord in om te bevestigen.'}</p>
+    <form id="delForm" novalidate>${user.anon?'':`<label>Wachtwoord<input class="inp" name="pw" type="password" autocomplete="current-password" required></label>`}<p class="err" id="dErr"></p>
+    <div class="row"><button type="button" class="btn ghost" data-close>Annuleer</button><button class="btn acc" type="submit">Definitief verwijderen</button></div></form>`);
+    $('#delForm').onsubmit=async ev=>{ev.preventDefault();const b=ev.target.querySelector('[type=submit]');b.disabled=true;$('#dErr').textContent='Bezig met verwijderen…';
+      try{await D.deleteAccount(ev.target.pw?ev.target.pw.value:'');closeModal();toast('Je gegevens zijn gewist')}catch(err){$('#dErr').textContent=errMsg(err);b.disabled=false}};
+    return;
+  }
+  const ub=t.closest('[data-unblock]');if(ub){const list=((profile&&profile.blocked)||[]).filter(b=>b&&b.uid!==ub.dataset.unblock);try{await D.setBlocked(list);toast('Gedeblokkeerd')}catch(err){toast(errMsg(err))}return}
+  const rp=t.closest('[data-rep]');if(rp){const r=reports.find(x=>x.id===rp.dataset.id);if(!r)return;
+    if(rp.dataset.rep==='open'){go('map');if(spots.find(s=>s.id===r.spot))openSpot(r.spot);else toast('Deze plek bestaat niet meer');return}
+    if(rp.dataset.rep==='close'){try{await D.closeReport(r.id);toast('Melding gesloten')}catch(err){toast(errMsg(err))}return}
+    if(rp.dataset.rep==='remove')confirmDialog('Inhoud verwijderen?',r.kind==='spot'?'De plek en alle reviews en foto\'s ervan worden verwijderd.':'Deze '+(r.kind==='photo'?'foto':'review')+' wordt verwijderd.','Verwijderen',async()=>{await D.removeTarget(r);await D.closeReport(r.id);toast('Verwijderd en melding gesloten')});
+  }
+});
+$('#acct').addEventListener('change',e=>{if(e.target.closest('#scoutRegs')){const st=scoutGet();st.picked=[...document.querySelectorAll('#scoutRegs input:checked')].map(i=>i.value);scoutSave(st)}});
+$('#acct').addEventListener('input',e=>{if(e.target.id==='locName')ls.set('lp_name',e.target.value.trim().slice(0,40))});
+$('#acct').addEventListener('submit',async e=>{
+  e.preventDefault();const f=e.target;
+  if(f.id==='ocmForm'){ls.set('lp_ocmkey',f.key.value.trim().slice(0,100));renderAcct();toast('Sleutel opgeslagen. Gebruik nu Laadpalen hier op de kaart.');return}
+  if(f.id==='nameForm'){const n=f.name.value.trim().slice(0,40)||'Camperaar';try{await D.rename(n);toast('Naam opgeslagen')}catch(err){toast(errMsg(err))}return}
+});
+
+/* ---------------- navigatie ---------------- */
+const wide=()=>{try{return matchMedia('(min-width:1000px)').matches}catch(e){return false}};
+function go(v){const panel=wide()&&v==='map'?'list':null;document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v||x.id==='v-'+panel));document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v||b.dataset.v===panel));if(v!=='map')$('#v-map').classList.remove('picking');if(v==='map'&&map)setTimeout(()=>map.invalidateSize(),0);if(v!=='map')$('#sheet').classList.remove('on');if(v==='add')gateAdd()}
+document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.v)});
+$('#lbClose').addEventListener('click',()=>$('#lb').classList.remove('on'));
+$('#lb').addEventListener('click',e=>{if(e.target.id==='lb')$('#lb').classList.remove('on')});
+document.addEventListener('keydown',e=>{
+  const inField=/^(INPUT|TEXTAREA|SELECT)$/.test((e.target&&e.target.tagName)||'');
+  if(!inField&&curSug&&$('#sheet').classList.contains('on')&&!$('#modal').classList.contains('on')&&$('#sTitle').textContent.startsWith('#')){
+    if(e.key==='ArrowRight'){e.preventDefault();sugStep(1);return}
+    if(e.key==='ArrowLeft'){e.preventDefault();sugStep(-1);return}
+  }
+  if(e.key!=='Escape')return;if($('#modal').classList.contains('on'))closeModal();else if($('#lb').classList.contains('on'))$('#lb').classList.remove('on');else closeSheet()});
+window.addEventListener('resize',()=>{if(!map)drawPins(visible());else map.invalidateSize();
+  const cur=[...document.querySelectorAll('nav button')].find(b=>b.getAttribute('aria-current')==='true');if(cur&&cur.dataset.v==='map'||cur&&cur.dataset.v==='list')go(cur.dataset.v)});
+if(wide())go('map');
+
+try{initMap()}catch(e){map=null;console.warn(e);showErr('De kaart kon niet starten: '+e.message)}
+try{startWatch()}catch(e){console.warn(e)}
+if(FIREBASE_CONFIG&&FIREBASE_CONFIG.apiKey&&FIREBASE_CONFIG.projectId){
+  cloudInit().catch(err=>{console.warn(err);
+    showErr('Gedeelde kaart niet gestart: '+(err&&err.code?errMsg(err):'geen verbinding met Firebase (internet?) of de instellingen kloppen niet ('+String(err&&err.message||err).slice(0,120)+').')+' De app draait nu in demo-modus.');
+    localInit()});
+}else{
+  if(FIREBASE_CONFIG)showErr('Firebase-instellingen onvolledig: '+(!FIREBASE_CONFIG.apiKey?'apiKey':'projectId')+' ontbreekt. De app draait in demo-modus.');
+  localInit();
+}
+}
+</script>
+</body>
+</html>
