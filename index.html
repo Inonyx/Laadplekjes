@@ -337,7 +337,7 @@ legend{font-weight:600;font-size:14px;padding:0;margin-bottom:6px}
 const FB_VERSION='13.2.0';
 const FB_BASE=window.LP_FB_BASE||('https://www.gstatic.com/firebasejs/'+FB_VERSION);
 /* Instellingen uitlezen. Werkt met allerlei manieren van plakken; een plakfout breekt de app niet. */
-const APP_VERSION='1.7';
+const APP_VERSION='1.7.1';
 let CFG_SRC='';   // 'index.html' of 'toestel'
 function parseCfg(text){
   const keys='apiKey|authDomain|projectId|storageBucket|messagingSenderId|appId|measurementId';
@@ -350,7 +350,7 @@ function parseCfg(text){
 }
 function readConfig(){
   for(const el of document.querySelectorAll('script')){
-    if(el.id==='app'||el.id==='wouter.van.den.brink@ikmail.com'||el.src)continue;
+    if(el.id==='app'||el.id==='contact-email'||el.src)continue;
     const c=parseCfg(el.textContent);if(c){CFG_SRC='index.html';return c}
   }
   try{const c=parseCfg(localStorage.getItem('lp_fbcfg'));if(c){CFG_SRC='toestel';return c}}catch(e){}
@@ -361,7 +361,7 @@ const SUPPORT_URL=(u=>/^https:\/\/\S+$/.test(u)?u:'')(((document.getElementById(
 const STATUS_PROXY=(u=>/^https:\/\/[^\s?#]+$/.test(u)?u.replace(/\/+$/,'')+'/?bbox=':'')(((document.getElementById('status-proxy')||{}).textContent||'').trim());
 const SITE_URL=(u=>/^https:\/\/\S+$/.test(u)?u.replace(/\/*$/,'/'):'')(((document.getElementById('site-url')||{}).textContent||'').trim());
 const HAS_BRIDGE=!!(window.LPNative&&typeof LPNative.get==='function');
-const CONTACT_EMAIL=((document.getElementById('wouter.van.den.brink@ikmail.com')||{}).textContent||'').trim()||'wouter.van.den.brink@ikmail.com';
+const CONTACT_EMAIL=((document.getElementById('contact-email')||{}).textContent||'').trim()||'info@voorbeeld.nl';
 /* Duidelijke foutmelding bovenin, zodat je ziet wát er mis is */
 function showErr(t){const b=document.getElementById('errbar');if(!b)return;b.textContent=t;b.hidden=!t}
 window.addEventListener('error',e=>{if(e&&e.message&&!/^Script error/.test(e.message))showErr('Er ging iets mis in de app (v'+APP_VERSION+'): '+e.message+(e.lineno?' [regel '+e.lineno+']':'')+'. Stuur deze tekst naar de ontwikkelaar.')});
@@ -1006,32 +1006,43 @@ async function waitStop(ms,label){
   while(Date.now()<end){if(scoutStop)throw new Error('gestopt');scoutLog(label+' – opnieuw over '+Math.ceil((end-Date.now())/1000)+' s');await sleep(1000)}
 }
 const BUSY=new Set([429,500,502,503,504]);
-async function overpass(q,label){
-  let last='';
+/* Overpass-vraag versturen. opt.split=true: geef na een paar mislukte pogingen op met e.heavy,
+   zodat de aanroeper de vraag in kleinere stukken kan opdelen (kleinere vragen worden sneller toegelaten). */
+function heavyErr(msg){const e=new Error(msg);e.heavy=true;return e}
+async function overpass(q,label,opt){
+  opt=opt||{};let last='',busyN=0;
   for(let i=0;i<6;i++){
     if(scoutStop)throw new Error('gestopt');
     const ep=OVERPASS[opIdx%OVERPASS.length],host=ep.split('/')[2];
     try{
       const r=await getText(ep+'?data='+encodeURIComponent(q));
-      if(r.status===200){try{return JSON.parse(r.text)}catch(e){last='onleesbaar antwoord van '+host}}
-      else if(BUSY.has(r.status)||r.status===0){last='server druk ('+r.status+', '+host+')'}
+      if(r.status===200){let j=null;try{j=JSON.parse(r.text)}catch(e){last='onleesbaar antwoord van '+host}
+        if(j){if(j.remark&&/runtime error|timed out|out of memory/i.test(j.remark)){last='vraag te zwaar ('+host+')';if(opt.split)throw heavyErr(last)}else return j}}
+      else if(BUSY.has(r.status)||r.status===0){last='server druk ('+r.status+', '+host+')';busyN++;if(opt.split&&busyN>=2)throw heavyErr(last)}
       else{last='fout '+r.status+' ('+host+'): '+String(r.text||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').slice(0,220);
         if(r.status===400)break}   // fout in de zoekvraag zelf: opnieuw proberen heeft geen zin
-    }catch(e){if(e.message==='gestopt')throw e;last=(e.message||String(e))+' ('+host+')'}
+    }catch(e){if(e.message==='gestopt'||e.heavy)throw e;last=(e.message||String(e))+' ('+host+')'}
     opIdx++;   // volgende keer een andere server
     if(i<5)await waitStop(30000*(i+1),label+': '+host+' is druk of niet bereikbaar, ik wissel van server');
   }
   throw new Error(last||'geen antwoord');
 }
 function areaSel(code){return code==='LU'?'area["ISO3166-1"="LU"]["admin_level"="2"]':'area["ISO3166-2"="'+code+'"]'}
+function relSel(code){return code==='LU'?'rel["ISO3166-1"="LU"]["admin_level"="2"]':'rel["ISO3166-2"="'+code+'"]'}
+/* Drukke gebieden meteen in stukken opvragen. Kleine vragen met een lage opgegeven tijd en geheugen
+   laat een drukke Overpass-server veel eerder toe dan één grote vraag. */
+const SCOUT_TILES={'NL-ZH':3,'NL-NH':3,'NL-NB':3,'NL-GE':3,'NL-UT':2,'NL-OV':2,'NL-LI':2,'BE-VAN':2,'BE-VOV':2,'BE-VBR':2,'BE-WHT':2,'BE-WLG':2,'BE-VWV':2};
+const bbStr=b=>[b.s,b.w,b.n,b.e].map(v=>(+v).toFixed(4)).join(',');
 
 /* Stap A: publieke laadpalen buiten steden/dorpen + gebouwen binnen 60 m */
-function qStepA(code){return `[out:json][timeout:600];
+function qStepA(code,bb){
+  const box=bb?'('+bbStr(bb)+')':'',m=0.05,pbox=bb?'('+bbStr({s:bb.s-m,w:bb.w-m*1.6,n:bb.n+m,e:bb.e+m*1.6})+')':'';
+  return `[out:json][timeout:${bb?180:300}][maxsize:${bb?268435456:536870912}];
 ${areaSel(code)}->.a;
-nwr["amenity"="charging_station"](area.a)->.all;
+nwr["amenity"="charging_station"](area.a)${box}->.all;
 nwr.all["access"~"^(private|customers|no|permit|delivery|employees|residents)$"]->.priv;
-node["place"~"^(city|town)$"](area.a)->.towns;
-node["place"~"^(village|suburb|quarter|neighbourhood)$"](area.a)->.vill;
+node["place"~"^(city|town)$"](area.a)${pbox}->.towns;
+node["place"~"^(village|suburb|quarter|neighbourhood)$"](area.a)${pbox}->.vill;
 nwr.all(around.towns:2500)->.u1;
 nwr.all(around.vill:600)->.u2;
 (.all; - .priv;)->.p1;
@@ -1047,7 +1058,7 @@ foreach.cs->.c{
 function qStepB(refs){
   const n=refs.filter(r=>r.startsWith('node/')).map(r=>r.slice(5)),w=refs.filter(r=>r.startsWith('way/')).map(r=>r.slice(4));
   const sel=(n.length?'node(id:'+n.join(',')+');':'')+(w.length?'way(id:'+w.join(',')+');':'');
-  return `[out:json][timeout:600];
+  return `[out:json][timeout:180][maxsize:268435456];
 (${sel})->.cs;
 foreach.cs->.c{
   .c out ids;
@@ -1181,19 +1192,61 @@ function nearestPlace(c){
 }
 function dist2(a,b,c,d){const r=Math.PI/180,x=(d-b)*r*Math.cos((a+c)/2*r),y=(c-a)*r;return Math.sqrt(x*x+y*y)*6371}
 
+async function regionBounds(code,label,st){
+  st.bounds=st.bounds||{};if(st.bounds[code])return st.bounds[code];
+  const j=await overpass(`[out:json][timeout:60];\n${relSel(code)};\nout bb;`,label);
+  const r=((j&&j.elements)||[]).find(el=>el.bounds);
+  if(!r)throw new Error('grenzen van '+label+' niet gevonden');
+  const b=r.bounds;return st.bounds[code]={s:b.minlat,w:b.minlon,n:b.maxlat,e:b.maxlon};
+}
+function splitBB(b,k){const out=[],dy=(b.n-b.s)/k,dx=(b.e-b.w)/k;
+  for(let i=0;i<k;i++)for(let j=0;j<k;j++)out.push({s:b.s+i*dy,n:b.s+(i+1)*dy,w:b.w+j*dx,e:b.w+(j+1)*dx});return out}
+/* Stap A voor een gebied of een stuk ervan; te zwaar of te druk → in 4 kleinere stukken (max. 2 keer) */
+async function stepA(code,label,st,bb,depth,name){
+  const tag=name?label+' '+name:label;
+  try{return parseStepA(await overpass(qStepA(code,bb),tag,{split:depth<2}))}
+  catch(e){
+    if(!e.heavy||scoutStop)throw e;
+    const k=bb?2:3;bb=bb||await regionBounds(code,label,st);
+    return stepATiles(code,label,st,splitBB(bb,k),depth+1,name,tag+': te zwaar of te druk, ik deel het op in '+(k*k)+' stukken');
+  }
+}
+async function stepATiles(code,label,st,tiles,depth,name,msg){
+  if(msg)scoutLog(msg);
+  const found=new Map();
+  for(let i=0;i<tiles.length;i++){
+    if(scoutStop)throw new Error('gestopt');
+    const nm=(name?name+'.':'deel ')+(i+1)+(name?'':'/'+tiles.length);
+    scoutLog(label+' '+nm+': laadpalen zoeken…');
+    for(const s of await stepA(code,label,st,tiles[i],depth,nm))found.set(s.ref,s);   // dubbele (op de rand) maar één keer
+    await sleep(3000);
+  }
+  return [...found.values()];
+}
+/* Stap B; bij een te zware of te drukke vraag het blok halveren */
+async function stepB(refs,label,byRef){
+  try{parseStepB(await overpass(qStepB(refs),label,{split:refs.length>5}),byRef)}
+  catch(e){
+    if(!e.heavy||scoutStop)throw e;
+    const h=Math.ceil(refs.length/2);
+    await stepB(refs.slice(0,h),label,byRef);await sleep(3000);await stepB(refs.slice(h),label,byRef);
+  }
+}
 async function scoutRegion(code,label,st){
   const reg=st.regions[code]={status:'bezig',cands:[],n:0};
   scoutLog(label+': laadpalen buiten de bebouwde kom zoeken…');
-  const a=parseStepA(await overpass(qStepA(code),label));
+  const a=SCOUT_TILES[code]
+    ?await stepATiles(code,label,st,splitBB(await regionBounds(code,label,st),SCOUT_TILES[code]),1,'',label+': druk gebied, ik zoek in '+(SCOUT_TILES[code]**2)+' stukken')
+    :await stepA(code,label,st,null,0,'');
   reg.n=a.length;
   const keep=a.filter(s=>s.b60<=6);
   scoutLog(label+': '+a.length+' publieke laadpalen buiten de kom, '+keep.length+' rustig gelegen. Omgeving bekijken…');
   const byRef={};keep.forEach(s=>byRef[s.ref]=s);
-  for(let i=0;i<keep.length;i+=40){
+  for(let i=0;i<keep.length;i+=25){
     if(scoutStop)throw new Error('gestopt');
-    const part=keep.slice(i,i+40);
-    scoutLog(label+': omgeving '+Math.min(i+40,keep.length)+' van '+keep.length+'…');
-    parseStepB(await overpass(qStepB(part.map(s=>s.ref)),label),byRef);
+    const part=keep.slice(i,i+25);
+    scoutLog(label+': omgeving '+Math.min(i+25,keep.length)+' van '+keep.length+'…');
+    await stepB(part.map(s=>s.ref),label,byRef);
     await sleep(4000);
   }
   const cands=keep.filter(s=>s.got).map(s=>{s.place=s.city||nearestPlace(s);s.region=code;delete s.places;return scoutScore(s)}).filter(s=>s.score>=35).sort((x,y)=>y.score-x.score).slice(0,60);
