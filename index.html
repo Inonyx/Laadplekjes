@@ -328,6 +328,10 @@ legend{font-weight:600;font-size:14px;padding:0;margin-bottom:6px}
 <!-- Alleen voor de laptop-/webversie: link naar een steunpagina (bijv. Tikkie of Buy Me a Coffee). Leeg = geen knop.
      In de app uit Google Play wordt deze link NIET getoond; daar loopt steunen via Google Play. -->
 <script type="text/plain" id="support-url"></script>
+<!-- Alleen voor de laptop-/webversie: adres van je eigen doorgeefluik voor de live status (Cloudflare Worker,
+     zie STATUS-WEB.md), bijv. https://laadplekjes-status.jouwnaam.workers.dev  Leeg = geen live status in de browser.
+     De Android-app heeft dit niet nodig. -->
+<script type="text/plain" id="status-proxy">https://laadplekjes-status.w-m-vandenbrink.workers.dev/</script>
 <script id="app">
 {
 const FB_VERSION='13.2.0';
@@ -354,6 +358,8 @@ function readConfig(){
 }
 const FIREBASE_CONFIG=readConfig();
 const SUPPORT_URL=(u=>/^https:\/\/\S+$/.test(u)?u:'')(((document.getElementById('support-url')||{}).textContent||'').trim());
+const STATUS_PROXY=(u=>/^https:\/\/[^\s?#]+$/.test(u)?u.replace(/\/+$/,'')+'/?bbox=':'')(((document.getElementById('status-proxy')||{}).textContent||'').trim());
+const HAS_BRIDGE=!!(window.LPNative&&typeof LPNative.get==='function');
 const CONTACT_EMAIL=((document.getElementById('contact-email')||{}).textContent||'').trim()||'info@voorbeeld.nl';
 /* Duidelijke foutmelding bovenin, zodat je ziet wát er mis is */
 function showErr(t){const b=document.getElementById('errbar');if(!b)return;b.textContent=t;b.hidden=!t}
@@ -644,7 +650,7 @@ async function ndwLoad(s,force){
   ndwCache[s.id]={at:Date.now(),st:'load',feats:c?c.feats:[]};ndwShow(s.id);
   const dy=0.0013,dx=0.0021,bbox=[s.lng-dx,s.lat-dy,s.lng+dx,s.lat+dy].map(v=>v.toFixed(6)).join(',');
   let st='err',feats=[];
-  try{const r=await httpGet(NDW_URL+bbox);if(r.status>=200&&r.status<300){const f=ndwParse(r.text,s);if(f){feats=f;st='ok'}}}catch(e){}
+  try{const r=await httpGet((!HAS_BRIDGE&&STATUS_PROXY?STATUS_PROXY:NDW_URL)+bbox);if(r.status>=200&&r.status<300){const f=ndwParse(r.text,s);if(f){feats=f;st='ok'}}}catch(e){}
   ndwCache[s.id]={at:Date.now(),st,feats};ndwShow(s.id);
 }
 function ndwShow(id){if(selId!==id)return;const b=$('#ndwBox'),s=spots.find(x=>x.id===id);if(b&&s)b.innerHTML=ndwHtml(s)}
@@ -652,7 +658,9 @@ function ndwHtml(s){
   const c=ndwCache[s.id];if(!c)return '';
   const canPin=D.mode==='local'||isAdmin,src=`<a href="https://www.ndw.nu" target="_blank" rel="noopener">NDW</a>`;
   if(c.st==='load'&&!c.feats.length)return `<div class="ndw"><span class="dot"></span><span class="meta">Live status ophalen…</span></div>`;
-  if(c.st==='err')return `<div class="ndw"><span class="dot"></span><div><span class="meta">Live status is nu niet op te halen.</span> <button class="link" data-ndw="re">Opnieuw</button></div></div>`;
+  if(c.st==='err')return !HAS_BRIDGE&&!STATUS_PROXY
+    ?`<div class="ndw"><span class="dot"></span><div><span class="meta">Live status is in de webversie nog niet beschikbaar. In de Android-app werkt het wel.</span></div></div>`
+    :`<div class="ndw"><span class="dot"></span><div><span class="meta">Live status is nu niet op te halen.</span> <button class="link" data-ndw="re">Opnieuw</button></div></div>`;
   const f=ndwPick(s,c.feats);
   if(!f)return `<div class="ndw"><span class="dot"></span><div><span class="meta">${ndwPinned(s)==='none'?'Live status staat uit voor deze plek.':'Geen live status bekend voor deze laadpaal. Alleen Nederlandse laadpalen waarvan de exploitant gegevens deelt, hebben live status.'}</span>${canPin&&c.feats.length?` <button class="link" data-ndw="pick">Kies laadpaal (${c.feats.length} in de buurt)</button>`:''}</div></div>`;
   const free=f.groups.reduce((a,g)=>a+g.free,0),total=f.groups.reduce((a,g)=>a+g.total,0),old=f.upd&&Date.now()-f.upd>6*3600e3;
