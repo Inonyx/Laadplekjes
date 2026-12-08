@@ -361,7 +361,7 @@ const SUPPORT_URL=(u=>/^https:\/\/\S+$/.test(u)?u:'')(((document.getElementById(
 const STATUS_PROXY=(u=>/^https:\/\/[^\s?#]+$/.test(u)?u.replace(/\/+$/,'')+'/?bbox=':'')(((document.getElementById('status-proxy')||{}).textContent||'').trim());
 const SITE_URL=(u=>/^https:\/\/\S+$/.test(u)?u.replace(/\/*$/,'/'):'')(((document.getElementById('site-url')||{}).textContent||'').trim());
 const HAS_BRIDGE=!!(window.LPNative&&typeof LPNative.get==='function');
-const CONTACT_EMAIL=((document.getElementById('wouter.van.den.brink@ikmail.com')||{}).textContent||'').trim()||'info@voorbeeld.nl';
+const CONTACT_EMAIL=((document.getElementById('wouter.van.den.brink@ikmail.com')||{}).textContent||'').trim()||'wouter.van.den.brink@ikmail.com';
 /* Duidelijke foutmelding bovenin, zodat je ziet wát er mis is */
 function showErr(t){const b=document.getElementById('errbar');if(!b)return;b.textContent=t;b.hidden=!t}
 window.addEventListener('error',e=>{if(e&&e.message&&!/^Script error/.test(e.message))showErr('Er ging iets mis in de app (v'+APP_VERSION+'): '+e.message+(e.lineno?' [regel '+e.lineno+']':'')+'. Stuur deze tekst naar de ontwikkelaar.')});
