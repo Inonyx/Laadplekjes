@@ -329,7 +329,7 @@ legend{font-weight:600;font-size:14px;padding:0;margin-bottom:6px}
      In de app uit Google Play wordt deze link NIET getoond; daar loopt steunen via Google Play. -->
 <script type="text/plain" id="support-url"></script>
 <!-- Alleen voor de laptop-/webversie: adres van je eigen doorgeefluik voor de live status (Cloudflare Worker,
-     zie STATUS-WEB.md), bijv. https://laadplekjes-status.jouwnaam.workers.dev  Leeg = geen live status in de browser.
+     zie STATUS-WEB.md), bijv. https://laadplekjes-status.inonyx.workers.dev  Leeg = geen live status in de browser.
      De Android-app heeft dit niet nodig. -->
 <script type="text/plain" id="status-proxy">https://laadplekjes-status.w-m-vandenbrink.workers.dev/</script>
 <script id="app">
@@ -350,7 +350,7 @@ function parseCfg(text){
 }
 function readConfig(){
   for(const el of document.querySelectorAll('script')){
-    if(el.id==='app'||el.id==='contact-email'||el.src)continue;
+    if(el.id==='app'||el.id==='wouter.van.den.brink@ikmail.com'||el.src)continue;
     const c=parseCfg(el.textContent);if(c){CFG_SRC='index.html';return c}
   }
   try{const c=parseCfg(localStorage.getItem('lp_fbcfg'));if(c){CFG_SRC='toestel';return c}}catch(e){}
@@ -359,8 +359,9 @@ function readConfig(){
 const FIREBASE_CONFIG=readConfig();
 const SUPPORT_URL=(u=>/^https:\/\/\S+$/.test(u)?u:'')(((document.getElementById('support-url')||{}).textContent||'').trim());
 const STATUS_PROXY=(u=>/^https:\/\/[^\s?#]+$/.test(u)?u.replace(/\/+$/,'')+'/?bbox=':'')(((document.getElementById('status-proxy')||{}).textContent||'').trim());
+const SITE_URL=(u=>/^https:\/\/\S+$/.test(u)?u.replace(/\/*$/,'/'):'')(((document.getElementById('site-url')||{}).textContent||'').trim());
 const HAS_BRIDGE=!!(window.LPNative&&typeof LPNative.get==='function');
-const CONTACT_EMAIL=((document.getElementById('contact-email')||{}).textContent||'').trim()||'info@voorbeeld.nl';
+const CONTACT_EMAIL=((document.getElementById('wouter.van.den.brink@ikmail.com')||{}).textContent||'').trim()||'info@voorbeeld.nl';
 /* Duidelijke foutmelding bovenin, zodat je ziet wát er mis is */
 function showErr(t){const b=document.getElementById('errbar');if(!b)return;b.textContent=t;b.hidden=!t}
 window.addEventListener('error',e=>{if(e&&e.message&&!/^Script error/.test(e.message))showErr('Er ging iets mis in de app (v'+APP_VERSION+'): '+e.message+(e.lineno?' [regel '+e.lineno+']':'')+'. Stuur deze tekst naar de ontwikkelaar.')});
@@ -816,7 +817,7 @@ const TERMS=()=>`<div class="prose">
 <ul><li>Je gebruikt de app zonder account. De app maakt daarvoor een anonieme gebruikerscode aan op je telefoon (via Google Firebase Authentication). Daaraan koppelen we je gekozen naam en wat je plaatst (plekken, reviews, foto's) met datum.</li>
 <li>We vragen geen e-mailadres, telefoonnummer of andere contactgegevens. Verwijder je de app, dan kun je je eerdere bijdragen niet meer zelf wissen; mail ons dan.</li>
 <li>Je locatie wordt alleen op je telefoon gebruikt om je positie op de kaart en afstanden te tonen, en wordt niet opgeslagen tenzij je die als laadplek plaatst.</li>
-<li>Gegevens worden opgeslagen bij Google Firebase. We verkopen of delen je gegevens niet met anderen.</li>
+<li>Gegevens worden opgeslagen bij Google Firebase. We verkopen of delen je gegevens niet met anderen.</li>${SITE_URL?`<li>Lees de volledige <a href="${esc(SITE_URL)}privacy.html" target="_blank" rel="noopener">privacyverklaring</a>, of <a href="${esc(SITE_URL)}verwijderen.html" target="_blank" rel="noopener">vraag verwijdering van je gegevens aan</a> zonder de app.</li>`:''}
 <li>Een fooi geven is vrijwillig en geeft geen extra functies. De betaling loopt via Google Play; wij krijgen geen betaalgegevens te zien.</li>
 <li>Je kunt je gegevens en alles wat je plaatste op elk moment wissen via Profiel &gt; Mijn gegevens wissen, of per e-mail aan ${esc(CONTACT_EMAIL)}.</li>
 <li>Meldingen die je doet worden bewaard zolang nodig voor de moderatie.</li></ul></div>`;
@@ -1480,7 +1481,8 @@ projectId: "laadplekjes"'></textarea>
     ${scoutCard()}`:''}
   <div class="card"><h3>Geblokkeerde gebruikers</h3>${bl.length?bl.map(b=>`<div class="row" style="align-items:center;justify-content:space-between;padding:4px 0"><span>${esc(b.name||'Onbekend')}</span><button class="mini" data-unblock="${esc(b.uid)}">Deblokkeren</button></div>`).join(''):'<p class="meta">Je hebt niemand geblokkeerd.</p>'}</div>
   ${tipCard()}
-  <div class="card" style="display:grid;gap:10px;justify-items:start"><span class="small meta">Versie ${APP_VERSION} · Firebase-project ${esc(FIREBASE_CONFIG&&FIREBASE_CONFIG.projectId||'')} (${CFG_SRC==='toestel'?'ingesteld op deze telefoon':'uit index.html'})${CFG_SRC==='toestel'?' · <button class="link small" id="cfgClear">koppeling wissen</button>':''}</span><button class="link" id="aTerms">Voorwaarden en privacy</button><span class="small meta">Vragen of een probleem? Mail ${esc(CONTACT_EMAIL)}</span>
+  <div class="card" style="display:grid;gap:10px;justify-items:start"><span class="small meta">Versie ${APP_VERSION} · Firebase-project ${esc(FIREBASE_CONFIG&&FIREBASE_CONFIG.projectId||'')} (${CFG_SRC==='toestel'?'ingesteld op deze telefoon':'uit index.html'})${CFG_SRC==='toestel'?' · <button class="link small" id="cfgClear">koppeling wissen</button>':''}</span><button class="link" id="aTerms">Voorwaarden en privacy</button>${SITE_URL?`<a class="link" href="${esc(SITE_URL)}privacy.html" target="_blank" rel="noopener">Volledige privacyverklaring</a>`:''}<span class="small meta">Vragen of een probleem? Mail ${esc(CONTACT_EMAIL)}</span>
+    ${user.anon?`<span class="small meta">Jouw gebruikerscode (noem deze als je ons mailt over je gegevens):<br><code id="uidCode" style="user-select:all;-webkit-user-select:all;word-break:break-all">${esc(user.uid)}</code></span>`:''}
     <button class="mini red" id="aDel">${user.anon?'Mijn gegevens en bijdragen wissen':'Beheeraccount verwijderen'}</button>
     ${user.anon?`<button class="link small" id="aAdmin">Beheerder? Inloggen</button>`:`<button class="btn ghost" id="aOut">Uitloggen als beheerder</button>`}</div>`;
 }
