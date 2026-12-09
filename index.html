@@ -88,7 +88,14 @@ main{grid-row:3;position:relative;overflow:hidden}
 .list{padding:12px;display:grid;gap:10px}
 .item{display:grid;grid-template-columns:76px 1fr;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px;text-align:left;width:100%}
 .thumb{width:76px;height:76px;border-radius:12px;background:var(--pri2);overflow:hidden;display:grid;place-items:center}
+.thumb{position:relative}
 .thumb img{width:100%;height:100%;object-fit:cover}
+.thumb img.tile{position:absolute;inset:0}
+.vsw{display:flex;gap:6px;margin:4px 0 0}
+.vsw button{height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:13px;color:var(--mute);font-weight:600}
+.vsw button.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.aerial.topo{background:#e9efe9}
+.pubok{color:#1f7a4a}
 .item h3{margin:0;font-size:17px;line-height:1.2}
 .meta{font-size:13px;color:var(--mute)}
 .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
@@ -337,7 +344,7 @@ legend{font-weight:600;font-size:14px;padding:0;margin-bottom:6px}
 const FB_VERSION='13.2.0';
 const FB_BASE=window.LP_FB_BASE||('https://www.gstatic.com/firebasejs/'+FB_VERSION);
 /* Instellingen uitlezen. Werkt met allerlei manieren van plakken; een plakfout breekt de app niet. */
-const APP_VERSION='1.7.1';
+const APP_VERSION='1.8';
 let CFG_SRC='';   // 'index.html' of 'toestel'
 function parseCfg(text){
   const keys='apiKey|authDomain|projectId|storageBucket|messagingSenderId|appId|measurementId';
@@ -609,7 +616,7 @@ function render(){
   $('#count').textContent=sorted.length+(sorted.length===1?' plek':' plekken');
   const empty=!spots.length&&D.mode==='cloud',loading=D.mode==='cloud'&&!D.loaded;
   $('#list').innerHTML=sorted.length?sorted.map(s=>{const d=dist(s);
-    return `<button class="item" data-id="${esc(s.id)}"><div class="thumb">${s.thumb?`<img alt="" src="${s.thumb}">`:sceneIcon(s)}</div><div><h3>${esc(s.name)}</h3>
+    return `<button class="item" data-id="${esc(s.id)}"><div class="thumb">${s.thumb?`<img alt="" src="${s.thumb}">`:sceneIcon(s)+`<img class="tile" alt="" loading="lazy" src="${tileThumb(s)}" onerror="this.remove()">`}</div><div><h3>${esc(s.name)}</h3>
     <div class="meta">${esc(s.place||'')}${d!=null?' · '+d.toFixed(0)+' km':''}</div>
     <div class="meta"><span class="stars">${s.n?starStr(s.avg):''}</span> ${s.n?s.avg.toFixed(1).replace('.',',')+' ('+s.n+')':'Nog geen reviews'}${s.kw?' · '+esc(s.kw)+' kW':''}</div>
     <div class="tags">${s.types.map(t=>`<span class="tag ch">${esc(t)}</span>`).join('')}${s.scene.slice(0,3).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div></div></button>`}).join('')
@@ -629,7 +636,7 @@ $('#sort').addEventListener('change',()=>{if($('#sort').value==='dist'&&!me)loca
    binnen 60 m wordt getoond, tenzij een beheerder er een heeft vastgezet.
    ======================================================================= */
 const NDW_URL='https://dotnl.ndw.nu/api/rest/geojson/dynamic-road-status/charge-point-data/v1/features?bbox=';
-const NDW_TTL=120000,NDW_NEAR=60;
+const NDW_TTL=120000,NDW_NEAR=60,NDW_OP=200,NDW_FAR=250,NDW_DY=0.0025,NDW_DX=0.004;   // ~280 m rondom
 const ndwCache={};   // spotId -> {at, st:'load'|'ok'|'err', feats:[]}
 function mDist(a,b,c,d){const r=Math.PI/180,x=(d-b)*r*Math.cos((a+c)/2*r),y=(c-a)*r;return Math.sqrt(x*x+y*y)*6371000}
 function ago(t){const m=Math.round((Date.now()-t)/60000);if(m<1)return 'zojuist';if(m<60)return m+' min geleden';const h=Math.round(m/60);if(h<48)return h+' uur geleden';return Math.round(h/24)+' dagen geleden'}
@@ -645,13 +652,22 @@ function ndwParse(text,s){
       d:mDist(s.lat,s.lng,+c[1],+c[0])};
   }).filter(f=>f.id&&isFinite(f.d)).sort((a,b)=>a.d-b.d);
 }
-function ndwPick(s,feats){const pin=ndwPinned(s);if(pin==='none')return null;if(pin){const f=feats.find(x=>x.id===pin);if(f)return f}return feats.find(f=>f.d<=NDW_NEAR)||null}
+const opNorm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').replace(/\b(b ?v|n ?v|gmbh|nederland|netherlands|nl|be|charging|charge|laadpunten|laden|energy|e mobility|emobility)\b/g,' ').replace(/\s+/g,' ').trim();
+function opMatch(a,b){a=opNorm(a);b=opNorm(b);if(!a||!b)return false;const wa=a.split(' ')[0],wb=b.split(' ')[0];return (wa.length>=3&&b.includes(wa))||(wb.length>=3&&a.includes(wb))}
+/* Welke NDW-laadlocatie hoort bij de plek? Vastgezet > binnen 60 m > zelfde exploitant binnen 200 m > dichtstbijzijnde binnen 250 m (met waarschuwing) */
+function ndwPick(s,feats){const pin=ndwPinned(s);if(pin==='none')return null;
+  if(pin){const f=feats.find(x=>x.id===pin);if(f)return {...f,how:'pin'}}
+  let f=feats.find(x=>x.d<=NDW_NEAR);if(f)return {...f,how:'near'};
+  if(s.operator){f=feats.find(x=>x.d<=NDW_OP&&opMatch(x.op,s.operator));if(f)return {...f,how:'op'}}
+  f=feats.find(x=>x.d<=NDW_FAR);return f?{...f,how:'far'}:null}
+const ndwBBox=s=>[s.lng-NDW_DX,s.lat-NDW_DY,s.lng+NDW_DX,s.lat+NDW_DY].map(v=>v.toFixed(6)).join(',');
+const ndwBase=()=>(!HAS_BRIDGE&&STATUS_PROXY?STATUS_PROXY:NDW_URL);
 async function ndwLoad(s,force){
   const c=ndwCache[s.id];if(c&&c.st==='load')return;if(!force&&c&&Date.now()-c.at<NDW_TTL){ndwShow(s.id);return}
   ndwCache[s.id]={at:Date.now(),st:'load',feats:c?c.feats:[]};ndwShow(s.id);
-  const dy=0.0013,dx=0.0021,bbox=[s.lng-dx,s.lat-dy,s.lng+dx,s.lat+dy].map(v=>v.toFixed(6)).join(',');
+  const bbox=ndwBBox(s);
   let st='err',feats=[];
-  try{const r=await httpGet((!HAS_BRIDGE&&STATUS_PROXY?STATUS_PROXY:NDW_URL)+bbox);if(r.status>=200&&r.status<300){const f=ndwParse(r.text,s);if(f){feats=f;st='ok'}}}catch(e){}
+  try{const r=await httpGet(ndwBase()+bbox);if(r.status>=200&&r.status<300){const f=ndwParse(r.text,s);if(f){feats=f;st='ok'}}}catch(e){}
   ndwCache[s.id]={at:Date.now(),st,feats};ndwShow(s.id);
 }
 function ndwShow(id){if(selId!==id)return;const b=$('#ndwBox'),s=spots.find(x=>x.id===id);if(b&&s)b.innerHTML=ndwHtml(s)}
@@ -663,20 +679,21 @@ function ndwHtml(s){
     ?`<div class="ndw"><span class="dot"></span><div><span class="meta">Live status is in de webversie nog niet beschikbaar. In de Android-app werkt het wel.</span></div></div>`
     :`<div class="ndw"><span class="dot"></span><div><span class="meta">Live status is nu niet op te halen.</span> <button class="link" data-ndw="re">Opnieuw</button></div></div>`;
   const f=ndwPick(s,c.feats);
-  if(!f)return `<div class="ndw"><span class="dot"></span><div><span class="meta">${ndwPinned(s)==='none'?'Live status staat uit voor deze plek.':'Geen live status bekend voor deze laadpaal. Alleen Nederlandse laadpalen waarvan de exploitant gegevens deelt, hebben live status.'}</span>${canPin&&c.feats.length?` <button class="link" data-ndw="pick">Kies laadpaal (${c.feats.length} in de buurt)</button>`:''}</div></div>`;
+  if(!f)return `<div class="ndw"><span class="dot"></span><div><span class="meta">${ndwPinned(s)==='none'?'Live status staat uit voor deze plek.':(c.feats.length?'Geen laadpaal van NDW binnen 250 m. ':'Geen live status bekend voor deze laadpaal. ')+'Alleen Nederlandse laadpalen waarvan de exploitant gegevens deelt, hebben live status.'}</span>${canPin&&c.feats.length?` <button class="link" data-ndw="pick">Kies laadpaal (${c.feats.length} in de buurt)</button>`:''}</div></div>`;
   const free=f.groups.reduce((a,g)=>a+g.free,0),total=f.groups.reduce((a,g)=>a+g.total,0),old=f.upd&&Date.now()-f.upd>6*3600e3;
   const cls=old||!total?'':free?'ok':'busy';
   const head=!total?'Status onbekend':free?`${free} van ${total} vrij`:(total===1?'Bezet of buiten gebruik':`Alle ${total} bezet of buiten gebruik`);
   const when=f.upd?(old?' · laatst bijgewerkt '+ago(f.upd)+', mogelijk verouderd':' · '+ago(f.upd)):'';
   const grp=f.groups.length>1?f.groups.map(g=>`<div class="grp">${esc(g.plug)}${g.kw?' · '+g.kw+' kW':''}: ${g.free} van ${g.total} vrij</div>`).join(''):(f.groups[0]?`<div class="grp">${esc(f.groups[0].plug)}${f.groups[0].kw?' · '+f.groups[0].kw+' kW':''}</div>`:'');
   return `<div class="ndw ${cls}"><span class="dot"></span><div><b>${head}</b><span class="meta">${esc(when)}</span>${grp}
-    <div class="small meta">${esc(f.op||'Laadpaal')}${f.addr?' · '+esc(f.addr):''}${f.d>20?' · '+Math.round(f.d)+' m verderop':''} · bron ${src} · <button class="link" data-ndw="re">${c.st==='load'?'Bezig…':'Ververs'}</button>${canPin?` · <button class="link" data-ndw="pick">Andere laadpaal</button>`:''}</div></div></div>`;
+    <div class="small meta">${esc(f.op||'Laadpaal')}${f.addr?' · '+esc(f.addr):''}${f.d>20?' · '+Math.round(f.d)+' m verderop':''} · bron ${src} · <button class="link" data-ndw="re">${c.st==='load'?'Bezig…':'Ververs'}</button>${canPin?` · <button class="link" data-ndw="pick">Andere laadpaal</button>`:''}</div>
+    ${f.how==='far'?`<div class="small" style="color:var(--acc);margin-top:4px">Let op: dit is de dichtstbijzijnde laadpaal die NDW kent, ${Math.round(f.d)} m verderop. Mogelijk is het een andere paal.${canPin?` <button class="link" data-ndw="pin:${esc(f.id)}">Klopt, koppel deze</button>`:''}</div>`:''}</div></div>`;
 }
 function ndwPickDialog(s){
   const c=ndwCache[s.id];if(!c)return;const pin=ndwPinned(s),cur_=ndwPick(s,c.feats);
   const row=f=>{const fr=f.groups.reduce((a,g)=>a+g.free,0),t=f.groups.reduce((a,g)=>a+g.total,0);
     return `<button class="rep" style="display:block;width:100%;text-align:left;cursor:pointer" data-ndwpin="${esc(f.id)}" data-spot="${esc(s.id)}"><b>${Math.round(f.d)} m</b> · ${esc(f.op||'Laadpaal')}${f.addr?' · '+esc(f.addr):''}${cur_&&cur_.id===f.id?' <span class="tag">✓ nu gekozen</span>':''}<div class="small meta">${esc([...new Set(f.groups.map(g=>g.plug+(g.kw?' '+g.kw+' kW':'')))].join(', ')||'?')} · ${fr} van ${t} vrij</div></button>`};
-  modal(`<h3>Welke laadpaal hoort bij deze plek?</h3><p class="small meta">Laadlocaties van NDW binnen ongeveer 140 m van ${esc(s.name)}.${D.mode==='local'?' (Demo: alleen op dit toestel.)':''}</p>
+  modal(`<h3>Welke laadpaal hoort bij deze plek?</h3><p class="small meta">Laadlocaties van NDW binnen ongeveer 250 m van ${esc(s.name)}.${D.mode==='local'?' (Demo: alleen op dit toestel.)':''}</p>
    <div style="display:grid;gap:8px">${c.feats.slice(0,12).map(row).join('')||'<p class="meta">Geen laadlocaties gevonden.</p>'}</div>
    <div class="row" style="margin-top:12px">${pin?`<button class="btn ghost" data-ndwpin="" data-spot="${esc(s.id)}">Automatisch (dichtstbij)</button>`:''}${pin!=='none'?`<button class="btn ghost" data-ndwpin="none" data-spot="${esc(s.id)}">Geen live status tonen</button>`:''}<button class="btn ghost" data-close>Sluiten</button></div>`);
 }
@@ -692,7 +709,7 @@ async function ndwSetPin(spotId,v){
    DETAILVEL
    ======================================================================= */
 function openSpot(id){
-  curSug=null;selId=id;if(cur.id!==id){if(cur.unsub)cur.unsub();cur={id,reviews:[],photos:[],unsub:null};D.watchSpot(id)}
+  if(selId!==id)sheetView='';curSug=null;selId=id;if(cur.id!==id){if(cur.unsub)cur.unsub();cur={id,reviews:[],photos:[],unsub:null};D.watchSpot(id)}
   fillSheet(id);$('#sheet').classList.add('on');
   const s=spots.find(x=>x.id===id);if(map&&s){map.panTo([s.lat,s.lng]);drawPins(visible())}
   if(s)ndwLoad(s);
@@ -720,7 +737,9 @@ function fillSheet(id){
   const d=dist(s),myRev=user&&cur.reviews.find(r=>r.author===user.uid);
   $('#sTitle').textContent=s.name;
   const nav=`https://www.google.com/maps/dir/?api=1&destination=${(+s.lat).toFixed(5)},${(+s.lng).toFixed(5)}`;
-  $('#sBody').innerHTML=`${ph.length?`<div class="gal">${ph.map((p,i)=>`<div class="phwrap${ph.length===1?' one':''}"><button data-ph="${i}" aria-label="Foto ${i+1} vergroten"><img alt="" src="${p.img}"></button>${canAct()&&!isMine(p)?`<button class="flag" data-act="report" data-kind="photo" data-id="${esc(p.id)}">Melden</button>`:''}${(isMine(p)||isAdmin)?`<button class="flag" style="right:auto;left:8px" data-act="del" data-kind="photo" data-id="${esc(p.id)}">Verwijder</button>`:''}</div>`).join('')}</div>`:''}
+  const photosHtml=ph.length?`<div class="gal">${ph.map((p,i)=>`<div class="phwrap${ph.length===1?' one':''}"><button data-ph="${i}" aria-label="Foto ${i+1} vergroten"><img alt="" src="${p.img}"></button>${canAct()&&!isMine(p)?`<button class="flag" data-act="report" data-kind="photo" data-id="${esc(p.id)}">Melden</button>`:''}${(isMine(p)||isAdmin)?`<button class="flag" style="right:auto;left:8px" data-act="del" data-kind="photo" data-id="${esc(p.id)}">Verwijder</button>`:''}</div>`).join('')}</div>`:'';
+  lastPhotos=photosHtml;
+  $('#sBody').innerHTML=`${viewBlock(s,photosHtml)}
    <p class="meta" style="margin:8px 0 0">${esc(s.place||'')}${d!=null?' · '+d.toFixed(0)+' km van je af':''}${s.authorName==='Demo'?' · bedachte voorbeeldplek':s.authorName?' · toegevoegd door '+esc(s.authorName):''}</p>
    <div class="facts"><div class="fact"><b><span class="stars">${s.n?starStr(s.avg):'–'}</span></b><span>${s.n?s.avg.toFixed(1).replace('.',',')+' uit '+s.n+' review'+(s.n===1?'':'s'):'Nog geen reviews'}</span></div>
    <div class="fact"><b>${s.kw?esc(s.kw)+' kW':'?'}</b><span>max. vermogen</span></div>
@@ -729,7 +748,7 @@ function fillSheet(id){
    <div class="tags">${s.types.map(t=>`<span class="tag ch">${esc(t)}</span>`).join('')}</div>
    <div class="tags">${s.scene.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${s.camper.map(t=>`<span class="tag">✓ ${esc(t)}</span>`).join('')}</div>
    ${s.desc?`<p>${esc(s.desc)}</p>`:''}
-   <div class="row" style="margin-top:12px"><a class="btn" href="${nav}" target="_blank" rel="noopener">Navigeer erheen</a><button class="btn ghost" id="copyCo">Kopieer coördinaten</button></div>
+   <div class="row" style="margin-top:12px"><a class="btn" href="${nav}" target="_blank" rel="noopener">Navigeer erheen</a><a class="btn ghost" href="${streetView(s)}" target="_blank" rel="noopener">Street View</a><button class="btn ghost" id="copyCo">Kopieer coördinaten</button></div>
    ${s.operator?`<p class="small" style="margin-bottom:0">Exploitant: ${/^https:\/\//.test(s.url||'')?`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.operator)}</a>`:esc(s.operator)}</p>`:''}
    ${s.source==='osm'&&s.osmRef?`<p class="srcnote">Gevonden met de verkenner · kaartgegevens © <a href="https://www.openstreetmap.org/${esc(s.osmRef)}" target="_blank" rel="noopener">OpenStreetMap</a>-bijdragers</p>`:''}
    ${s.source==='ocm'&&s.ocmId?`<p class="srcnote">Laadpaalgegevens: <a href="https://openchargemap.org/site/poi/details/${esc(s.ocmId)}" target="_blank" rel="noopener">Open Charge Map</a></p>`:''}
@@ -753,7 +772,8 @@ $('#sBody').addEventListener('click',async e=>{
   const g=e.target.closest('[data-ph]');
   if(g){const bl=blocked();const ph=cur.photos.filter(p=>okImg(p.img)&&!(p.author&&bl.has(p.author))).sort((a,b)=>(a.ts||0)-(b.ts||0));const p=ph[+g.dataset.ph];if(p){$('#lbImg').src=p.img;$('#lbCap').textContent=(p.authorName?'Foto: '+p.authorName:'')+(p.ts?' · '+fmtDate(p.ts):'');$('#lb').classList.add('on')}return}
   if(e.target.id==='copyCo'){const s=spots.find(x=>x.id===selId);navigator.clipboard?.writeText(`${s.lat}, ${s.lng}`).then(()=>toast('Coördinaten gekopieerd'),()=>toast(`${s.lat}, ${s.lng}`));return}
-  const nb=e.target.closest('[data-ndw]');if(nb){const s=spots.find(x=>x.id===selId);if(!s)return;if(nb.dataset.ndw==='re')ndwLoad(s,true);else ndwPickDialog(s);return}
+  const nb=e.target.closest('[data-ndw]');if(nb){const s=spots.find(x=>x.id===selId);if(!s)return;const v=nb.dataset.ndw;if(v==='re')ndwLoad(s,true);else if(v.startsWith('pin:'))ndwSetPin(s.id,v.slice(4));else ndwPickDialog(s);return}
+  const vb=e.target.closest('[data-view]');if(vb){sheetView=vb.dataset.view;const t=selId?spots.find(x=>x.id===selId):(scoutGet().top||[]).find(x=>x.ref===curSug);if(t)showView(t);return}
   const oa=e.target.closest('[data-ocmadd]');if(oa){ocmToForm(+oa.dataset.ocmadd);return}
   const sa=e.target.closest('[data-sugadd]');if(sa){sugToForm(sa.dataset.sugadd);return}
   const sr=e.target.closest('[data-sugrej]');if(sr){sugReject(sr.dataset.sugrej);return}
@@ -1124,7 +1144,7 @@ function parseStepB(json,byRef){
   let cur=null;
   for(const el of (json&&json.elements)||[]){
     const ref=el.type+'/'+el.id;
-    if(!el.tags&&byRef[ref]){cur=byRef[ref];cur.areas=[];cur.places=[];cur.pkArea=0;cur.pkCap=0;cur.pkGarage=false;cur.pkPR=false;cur.got=true;continue}
+    if(!el.tags&&byRef[ref]){cur=byRef[ref];cur.areas=[];cur.places=[];cur.pkArea=0;cur.pkCap=0;cur.pkGarage=false;cur.pkPR=false;cur.pkPriv=false;cur.got=true;continue}
     if(!cur)continue;
     if(keys.includes(el.type)){cur[el.type]=+((el.tags||{}).n)||0}
     else if(el.type==='area'){cur.areas.push(el.tags||{})}
@@ -1134,6 +1154,7 @@ function parseStepB(json,byRef){
       const cap=parseInt(t.capacity,10);if(cap>cur.pkCap)cur.pkCap=cap;
       if(/^(multi-storey|underground|rooftop)$/.test(t.parking||''))cur.pkGarage=true;
       if(t.park_ride&&t.park_ride!=='no')cur.pkPR=true;
+      if(/^(private|customers|no|permit|residents|employees|delivery)$/.test(t.access||''))cur.pkPriv=true;
     }
     else if(el.type==='node'&&el.tags&&el.tags.place){cur.places.push({name:el.tags.name,lat:el.lat,lng:el.lon,place:el.tags.place})}
   }
@@ -1178,6 +1199,10 @@ function scoutScore(c){
   else if((c.pkArea||0)>8000||(c.pkCap||0)>=200){minus+=18;why.push('let op: groot parkeerterrein')}
   else if((c.pkArea||0)>3000||(c.pkCap||0)>=80){minus+=10;why.push('let op: vrij grote parkeerplaats')}
   if(c.pkPR){minus+=10;why.push('let op: P+R')}
+  if(c.pkPriv){minus+=15;why.push('let op: parkeerplaats alleen voor klanten of privé (OSM)')}
+  if(c.pub==='ndw'){camper+=3;why.push('openbaar laadpunt (bevestigd door NDW)')}
+  else if(c.pub==='none'){minus+=10;why.push('let op: niet in de openbare laadpaallijst van NDW')}
+  camper=Math.min(10,camper);
   if(c.shp){minus+=12;why.push('let op: bij supermarkt of winkel')}
   if(c.spt){minus+=6;why.push('let op: bij sportcomplex')}
   if(c.inst){minus+=6;why.push('let op: bij school, ziekenhuis of gemeentehuis')}
@@ -1267,6 +1292,21 @@ async function addElevation(list){
   }
   list.forEach((c,i)=>{const e=el.slice(i*5,i*5+5);if(e.some(x=>x==null))return;const ring=e.slice(1);c.elev=Math.round(e[0]);c.relief=Math.max(...e)-Math.min(...e);c.prom=e[0]-ring.reduce((a,b)=>a+b,0)/4});
 }
+/* Dubbele controle 'openbaar?': staat er bij NDW (lijst van openbare laadpunten in NL) een laadlocatie
+   binnen 120 m, of van dezelfde exploitant binnen 200 m? Alleen Nederland; resultaat 7 dagen bewaard. */
+async function scoutNdwCheck(list){
+  const nl=list.filter(c=>inNL(c)&&!(c.pubAt&&Date.now()-c.pubAt<7*864e5));
+  if(!nl.length)return;
+  if(!HAS_BRIDGE&&!STATUS_PROXY){scoutLog('Controle openbaar laadpunt (NDW) overgeslagen: in de browser is eerst een doorgeefluik nodig (zie STATUS-WEB.md).');await sleep(1500);return}
+  for(let i=0;i<nl.length;i++){
+    if(scoutStop)throw new Error('gestopt');
+    const c=nl[i];scoutLog('Controleren of de laadpaal openbaar is (NDW): '+(i+1)+' van '+nl.length+'…');
+    try{const r=await httpGet(ndwBase()+ndwBBox(c));
+      if(r.status===200){const f=ndwParse(r.text,c);if(f){const m=f.find(x=>x.d<=120)||(c.operator?f.find(x=>x.d<=NDW_OP&&opMatch(x.op,c.operator)):null);
+        c.pub=m?'ndw':'none';c.pubAt=Date.now();if(m)c.ndw={id:m.id,d:Math.round(m.d),op:m.op};else delete c.ndw}}}catch(e){}
+    await sleep(150);
+  }
+}
 async function scoutFinish(st){
   const rej=new Set(st.rejected||[]);
   const near=c=>spots.some(s=>dist2(s.lat,s.lng,c.lat,c.lng)<0.1);
@@ -1274,6 +1314,8 @@ async function scoutFinish(st){
   all=all.filter(c=>!rej.has(c.ref)&&!near(c)).sort((a,b)=>b.score-a.score).slice(0,260);
   scoutLog('Hoogteverschillen opzoeken voor '+all.length+' kandidaten…');
   await addElevation(all);
+  all.forEach(scoutScore);all.sort((a,b)=>b.score-a.score);
+  await scoutNdwCheck(all.slice(0,180));scoutSave(st);
   all.forEach(scoutScore);all.sort((a,b)=>b.score-a.score);
   const top=[],per={};
   for(const c of all){
@@ -1328,7 +1370,7 @@ function openSugList(){const st=scoutGet(),rej=new Set(st.rejected||[]);return (
 function sugStep(d){const l=openSugList();if(!l.length){$('#sheet').classList.remove('on');toast('Alle voorstellen beoordeeld');return}
   let i=l.findIndex(c=>c.ref===curSug);i=i<0?0:(i+d+l.length)%l.length;openSug(l[i].ref)}
 function openSug(ref){
-  const c=(scoutGet().top||[]).find(x=>x.ref===ref);if(!c)return;curSug=ref;
+  const c=(scoutGet().top||[]).find(x=>x.ref===ref);if(!c)return;if(curSug!==ref)sheetView='';curSug=ref;lastPhotos='';
   const ol=openSugList(),oi=ol.findIndex(x=>x.ref===ref);
   if(!$('#v-map').classList.contains('on'))go('map');
   selId=null;$('#sTitle').textContent='#'+c.rank+' '+sugTitle(c);
@@ -1336,30 +1378,53 @@ function openSug(ref){
   const bar=(l,v,m)=>`<div class="sbar"><span>${l}</span><i style="width:${Math.max(0,Math.min(100,v/m*100))}%"></i><b>${v}/${m}</b></div>`;
   $('#sBody').innerHTML=`<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><button class="mini" data-sugstep="-1" aria-label="Vorig voorstel">‹ Vorige</button><span class="small meta">${oi>=0?(oi+1)+' van '+ol.length+' te beoordelen':''}</span><button class="mini" data-sugstep="1" aria-label="Volgend voorstel">Volgende ›</button></div>
    <p class="meta" style="margin:0">Voorstel van de verkenner · score <b>${c.score}</b>/100</p>
-   ${aerial(c)}${bar('Natuur',c.parts.nature,40)}${bar('Rust',c.parts.quiet,30)}${bar('Uitzicht',c.parts.view,15)}${bar('Sfeer',c.parts.mood||0,15)}${bar('Camper',c.parts.camper,10)}${c.parts.minus?`<p class="small" style="color:var(--acc)">Minpunten: −${c.parts.minus}</p>`:''}
+   ${viewBlock(c,'')}
+   ${c.pub==='ndw'?`<p class="small pubok" style="margin:6px 0">✓ Openbaar laadpunt volgens NDW${c.ndw?' ('+esc(c.ndw.op||'laadpaal')+(c.ndw.d>20?', '+c.ndw.d+' m':'')+')':''}</p>`:c.pub==='none'?`<p class="small" style="color:var(--acc);margin:6px 0">Niet gevonden in de openbare laadpaallijst van NDW. Controleer of deze laadpaal echt openbaar is.</p>`:''}
+   ${bar('Natuur',c.parts.nature,40)}${bar('Rust',c.parts.quiet,30)}${bar('Uitzicht',c.parts.view,15)}${bar('Sfeer',c.parts.mood||0,15)}${bar('Camper',c.parts.camper,10)}${c.parts.minus?`<p class="small" style="color:var(--acc)">Minpunten: −${c.parts.minus}</p>`:''}
    <div class="tags">${c.why.map(w=>`<span class="tag">${esc(w)}</span>`).join('')}</div>
    <div class="facts"><div class="fact"><b>${c.kw?esc(c.kw)+' kW':'?'}</b><span>vermogen</span></div><div class="fact"><b>${c.pkArea?(c.pkArea>=10000?(c.pkArea/10000).toFixed(1).replace('.',',')+' ha':Math.round(c.pkArea/100)*100+' m²'):'?'}</b><span>parkeerplaats (ca.)</span></div><div class="fact"><b>${c.elev!=null?esc(c.elev)+' m':'?'}</b><span>hoogte</span></div></div>
    <div class="tags">${c.types.map(t=>`<span class="tag ch">${esc(t)}</span>`).join('')||'<span class="meta small">Stekkertype onbekend</span>'}</div>
    ${c.operator?`<p class="small">Exploitant: ${c.web?`<a href="${esc(c.web)}" target="_blank" rel="noopener">${esc(c.operator)}</a>`:esc(c.operator)}</p>`:''}
    <p class="small meta">Controleer zelf of de laadpaal er nog staat en of het er echt mooi is.</p>
-   <div class="row" style="margin-top:6px"><a class="btn ghost" href="${gm}" target="_blank" rel="noopener">Bekijk in Google Maps</a><a class="btn ghost" href="https://www.openstreetmap.org/${esc(c.ref)}" target="_blank" rel="noopener">OpenStreetMap</a></div>
+   <div class="row" style="margin-top:6px"><a class="btn ghost" href="${streetView(c)}" target="_blank" rel="noopener">Street View</a><a class="btn ghost" href="${gm}" target="_blank" rel="noopener">Google Maps</a><a class="btn ghost" href="https://www.openstreetmap.org/${esc(c.ref)}" target="_blank" rel="noopener">OpenStreetMap</a></div>
    <div class="row" style="margin-top:8px"><button class="btn acc" data-sugadd="${esc(c.ref)}">Toevoegen als mooie plek</button><button class="btn ghost" data-sugrej="${esc(c.ref)}">Afwijzen</button></div>
-   <p class="srcnote">Kaartgegevens © OpenStreetMap-bijdragers (ODbL) · hoogte: Open-Meteo / Copernicus DEM${inNL(c)?' · luchtfoto: Beeldmateriaal Nederland / PDOK (CC BY 4.0)':''}</p>`;
+   <p class="srcnote">Kaartgegevens © OpenStreetMap-bijdragers (ODbL) · hoogte: Open-Meteo / Copernicus DEM${inNL(c)?' · luchtfoto: Beeldmateriaal Nederland / PDOK (CC BY 4.0)':''} · topokaart: © OpenTopoMap (CC BY-SA)${c.pub?' · openbaar-controle: NDW':''}</p>`;
   $('#sheet').classList.add('on');if(map)map.panTo([c.lat,c.lng]);
 }
 let pendingOsm=null;
 /* Luchtfoto Nederland (PDOK, open data) */
 const PDOK=ms=>'https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=Actueel_orthoHR&STYLE=&FORMAT=image/jpeg&TILEMATRIXSET='+ms+'&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}';
 const PDOK_SETS=['EPSG:3857','OGC:1.0:GoogleMapsCompat'];
-const inNL=c=>!!(c&&c.region&&/^NL-/.test(c.region));
-function aerial(c){
-  if(!inNL(c))return '';const lat=c.lat,lng=c.lng;
-  const z=18,n=2**z,xf=(lng+180)/360*n,r=lat*Math.PI/180,yf=(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n;
-  const x0=Math.floor(xf)-1,y0=Math.floor(yf)-1,px=(xf-x0)*256,py=(yf-y0)*256;
-  let imgs='';for(let dy=0;dy<3;dy++)for(let dx=0;dx<3;dx++){const u=PDOK(PDOK_SETS[0]).replace('{z}',z).replace('{y}',y0+dy).replace('{x}',x0+dx);
-    imgs+=`<img alt="" src="${u}" style="left:${dx*256}px;top:${dy*256}px" onerror="if(!this.dataset.alt){this.dataset.alt=1;this.src=this.src.replace('${PDOK_SETS[0]}','${PDOK_SETS[1]}')}else{this.style.visibility='hidden'}">`}
-  return `<div class="aerial" aria-label="Luchtfoto van de omgeving"><div class="aerial-in" style="left:calc(50% - ${px.toFixed(0)}px);top:calc(50% - ${py.toFixed(0)}px)">${imgs}</div><span class="aerial-dot"></span><span class="aerial-cap">Luchtfoto · ca. 200 m breed</span></div>`;
+/* Ligt een punt in Nederland? Grove omtrek (genoeg om te kiezen tussen luchtfoto van PDOK of topokaart). */
+const NL_POLY=[[3.36,51.37],[3.39,51.29],[3.45,51.24],[3.8,51.21],[3.98,51.22],[4.1,51.27],[4.17,51.33],[4.24,51.36],[4.4,51.36],[4.47,51.48],[4.67,51.43],[4.93,51.4],[5.05,51.47],[5.1,51.42],[5.24,51.31],[5.35,51.27],[5.55,51.22],[5.7,51.18],[5.82,51.15],[5.8,51.06],[5.77,50.97],[5.65,50.87],[5.69,50.75],[6.02,50.75],[6.08,50.87],[5.99,50.95],[5.9,51.05],[6.08,51.16],[6.22,51.36],[6.1,51.6],[5.95,51.75],[6.17,51.86],[6.4,51.83],[6.83,51.96],[7.07,52.23],[7.07,52.65],[7.2,53.25],[7.05,53.6],[5,53.55],[4.6,53.2],[4.45,52.6],[4.0,52.0],[3.5,51.75],[3.36,51.37]];
+function inNLpt(lat,lng){let ins=false;for(let i=0,j=NL_POLY.length-1;i<NL_POLY.length;j=i++){const [xi,yi]=NL_POLY[i],[xj,yj]=NL_POLY[j];if(((yi>lat)!==(yj>lat))&&(lng<(xj-xi)*(lat-yi)/(yj-yi)+xi))ins=!ins}return ins}
+const inNL=c=>!!c&&(c.region?/^NL-/.test(c.region):inNLpt(+c.lat,+c.lng));
+const TOPO=['https://a.tile.opentopomap.org/{z}/{x}/{y}.png','https://tile.openstreetmap.org/{z}/{x}/{y}.png'];
+function tileXY(lat,lng,z){const n=2**z,r=lat*Math.PI/180;return [(lng+180)/360*n,(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n]}
+/* 3×3 kaarttegels met de plek in het midden. urls: [hoofdadres, reserve] met {z}{x}{y} */
+function tileGrid(c,z,urls,cap,cls){
+  const [xf,yf]=tileXY(+c.lat,+c.lng,z),x0=Math.floor(xf)-1,y0=Math.floor(yf)-1,px=(xf-x0)*256,py=(yf-y0)*256;
+  const u=(t,x,y)=>t.replace('{z}',z).replace('{x}',x).replace('{y}',y);
+  let imgs='';for(let dy=0;dy<3;dy++)for(let dx=0;dx<3;dx++){const a=u(urls[0],x0+dx,y0+dy),b=urls[1]?u(urls[1],x0+dx,y0+dy):'';
+    imgs+=`<img alt="" src="${a}" data-alt="${b}" style="left:${dx*256}px;top:${dy*256}px" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt=''}else{this.style.visibility='hidden'}">`}
+  return `<div class="aerial${cls?' '+cls:''}" aria-label="${esc(cap)}"><div class="aerial-in" style="left:calc(50% - ${px.toFixed(0)}px);top:calc(50% - ${py.toFixed(0)}px)">${imgs}</div><span class="aerial-dot"></span><span class="aerial-cap">${cap}</span></div>`;
 }
+function aerial(c){if(!inNL(c))return '';return tileGrid(c,18,[PDOK(PDOK_SETS[0]),PDOK(PDOK_SETS[1])],'Luchtfoto · ca. 200 m breed · PDOK')}
+function topo(c){return tileGrid(c,16,TOPO,'Topokaart · ca. 600 m breed · © OpenTopoMap, OpenStreetMap','topo')}
+/* Wisselen tussen foto's, luchtfoto en topokaart in het detailvel */
+let sheetView='';
+function viewOpts(c,hasPhotos){const o=[];if(hasPhotos)o.push(['foto','Foto\'s']);if(inNL(c))o.push(['lucht','Luchtfoto']);o.push(['topo','Topokaart']);return o}
+function viewHtml(c,mode,photosHtml){return mode==='foto'?photosHtml:mode==='lucht'?aerial(c):topo(c)}
+function viewBlock(c,photosHtml){
+  const o=viewOpts(c,!!photosHtml);if(!o.some(x=>x[0]===sheetView))sheetView=o[0][0];
+  return `<div class="vsw" role="tablist">${o.map(([k,l])=>`<button type="button" role="tab" data-view="${k}" class="${k===sheetView?'on':''}" aria-selected="${k===sheetView}">${l}</button>`).join('')}</div><div id="viewBox">${viewHtml(c,sheetView,photosHtml)}</div>`;
+}
+let lastPhotos='';
+function showView(c){const vb=$('#viewBox');if(!vb)return;vb.innerHTML=viewHtml(c,sheetView,lastPhotos);document.querySelectorAll('.vsw button').forEach(b=>{b.classList.toggle('on',b.dataset.view===sheetView);b.setAttribute('aria-selected',b.dataset.view===sheetView)})}
+const streetView=c=>'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+(+c.lat).toFixed(6)+','+(+c.lng).toFixed(6);
+/* Klein plaatje voor de lijst: luchtfoto (NL) of topokaart */
+function tileThumb(c){const z=inNL(c)?17:15,[xf,yf]=tileXY(+c.lat,+c.lng,z),x=Math.floor(xf),y=Math.floor(yf);
+  const t=inNL(c)?PDOK(PDOK_SETS[0]):TOPO[0];return t.replace('{z}',z).replace('{x}',x).replace('{y}',y)}
 function sugToForm(ref){
   const c=(scoutGet().top||[]).find(x=>x.ref===ref);if(!c)return;
   clearOcmForm();pendingOsm=c;const f=$('#addForm');f.reset();addPics=[];showPrev();
